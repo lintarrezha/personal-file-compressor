@@ -1,0 +1,239 @@
+// A small in-memory store for the files the user selected.
+//
+// Why a store instead of React state in each page?
+// - Files survive when the user moves between pages (Overview -> Image page).
+// - Object URLs are created and revoked in ONE place, so none are forgotten.
+//
+// Files live only in memory. Nothing is written to localStorage.
+// This module must only be used from client components.
+
+import {
+  MAX_FILES_PER_WORKSPACE,
+  WORKSPACE_KIND,
+} from "@/config/files";
+import { readImageDimensions } from "@/lib/file/metadata";
+import { createObjectUrlRegistry } from "@/lib/file/object-url";
+import { detectKind, validateFile } from "@/lib/file/validation";
+import type {
+  AddFilesResult,
+  FileItem,
+  FileKind,
+  RejectedFile,
+  Workspace,
+} from "@/types/file";
+
+export const EMPTY_ITEMS: readonly FileItem[] = [];
+
+let state: Record<Workspace, readonly FileItem[]> = {
+  image: EMPTY_ITEMS,
+  "pdf-compress": EMPTY_ITEMS,
+  "pdf-merge": EMPTY_ITEMS,
+};
+
+const listeners = new Set<() => void>();
+const urlRegistry = createObjectUrlRegistry();
+
+function emit(): void {
+  listeners.forEach((listener) => listener());
+}
+
+function setItems(workspace: Workspace, items: readonly FileItem[]): void {
+  state = { ...state, [workspace]: items };
+  emit();
+}
+
+function makeId(): string {
+  if (typeof crypto !== "undefined" && "randomUUID" in crypto) {
+    return crypto.randomUUID();
+  }
+  return `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+}
+
+// Two files count as the same when name, size and modified time all match.
+function duplicateKey(file: File): string {
+  return `${file.name}|${file.size}|${file.lastModified}`;
+}
+
+function createItem(file: File, kind: FileKind): FileItem {
+  const id = makeId();
+  return {
+    id,
+    file,
+    name: file.name,
+    type: file.type,
+    kind,
+    status: "idle",
+    // Only images get a preview in Phase 1. The URL is revoked on removal.
+    originalPreview: kind === "image" ? urlRegistry.create(id, file) : null,
+    outputPreview: null,
+    originalSize: file.size,
+    outputSize: null,
+    width: null,
+    height: null,
+    error: null,
+  };
+}
+
+function patchItem(
+  workspace: Workspace,
+  id: string,
+  patch: Partial<FileItem>,
+): void {
+  const current = state[workspace];
+  // The user may have removed the file while we were reading it.
+  if (!current.some((item) => item.id === id)) return;
+  setItems(
+    workspace,
+    current.map((item) => (item.id === id ? { ...item, ...patch } : item)),
+  );
+}
+
+async function loadImageDetails(
+  workspace: Workspace,
+  item: FileItem,
+): Promise<void> {
+  try {
+    const size = await readImageDimensions(item.file, item.originalPreview);
+    patchItem(workspace, item.id, size);
+  } catch {
+    patchItem(workspace, item.id, {
+      status: "failed",
+      error:
+        "This image could not be read. The file may be damaged, or this browser may not support the format.",
+    });
+  }
+}
+
+export const fileStore = {
+  subscribe(listener: () => void): () => void {
+    listeners.add(listener);
+    return () => {
+      listeners.delete(listener);
+    };
+  },
+
+  getItems(workspace: Workspace): readonly FileItem[] {
+    return state[workspace];
+  },
+
+  async addFiles(workspace: Workspace, files: File[]): Promise<AddFilesResult> {
+    const kind = WORKSPACE_KIND[workspace];
+    const rejected: RejectedFile[] = [];
+    const accepted: File[] = [];
+
+    // Step 1: validate every file (this reads only the first bytes).
+    const results = await Promise.all(files.map((f) => validateFile(f, kind)));
+    files.forEach((file, index) => {
+      const result = results[index];
+      if (result.ok) accepted.push(file);
+      else
+        rejected.push({
+          name: file.name,
+          code: result.code,
+          message: result.message,
+        });
+    });
+
+    // Step 2: add the valid ones. We read the list AFTER the awaits above,
+    // so the duplicate check always uses the latest list.
+    const current = state[workspace];
+    const known = new Set(current.map((item) => duplicateKey(item.file)));
+    const added: FileItem[] = [];
+
+    for (const file of accepted) {
+      const key = duplicateKey(file);
+      if (known.has(key)) {
+        rejected.push({
+          name: file.name,
+          code: "duplicate",
+          message: "This file is already in the list.",
+        });
+        continue;
+      }
+      if (current.length + added.length >= MAX_FILES_PER_WORKSPACE) {
+        rejected.push({
+          name: file.name,
+          code: "limit-reached",
+          message: `You can add up to ${MAX_FILES_PER_WORKSPACE} files at a time.`,
+        });
+        continue;
+      }
+      known.add(key);
+      added.push(createItem(file, kind));
+    }
+
+    if (added.length > 0) {
+      setItems(workspace, [...current, ...added]);
+      if (kind === "image") {
+        added.forEach((item) => void loadImageDetails(workspace, item));
+      }
+    }
+
+    return { added, rejected };
+  },
+
+  removeFile(workspace: Workspace, id: string): void {
+    urlRegistry.revoke(id);
+    setItems(
+      workspace,
+      state[workspace].filter((item) => item.id !== id),
+    );
+  },
+
+  clear(workspace: Workspace): void {
+    state[workspace].forEach((item) => urlRegistry.revoke(item.id));
+    setItems(workspace, EMPTY_ITEMS);
+  },
+
+  // Moves a file one step up (-1) or down (+1). Used by the PDF Merger list.
+  moveFile(workspace: Workspace, id: string, direction: -1 | 1): void {
+    const list = [...state[workspace]];
+    const from = list.findIndex((item) => item.id === id);
+    const to = from + direction;
+    if (from === -1 || to < 0 || to >= list.length) return;
+    [list[from], list[to]] = [list[to], list[from]];
+    setItems(workspace, list);
+  },
+
+  // For tests and diagnostics: how many Object URLs are still alive.
+  get activeObjectUrlCount(): number {
+    return urlRegistry.activeCount;
+  },
+};
+
+// Used by the Overview drop zone: sends images to the Image workspace and
+// PDFs to the PDF Compressor workspace.
+export interface RouteFilesResult {
+  imageCount: number;
+  pdfCount: number;
+  rejected: RejectedFile[];
+}
+
+export async function routeFiles(files: File[]): Promise<RouteFilesResult> {
+  const images: File[] = [];
+  const pdfs: File[] = [];
+  const rejected: RejectedFile[] = [];
+
+  for (const file of files) {
+    const kind = detectKind(file);
+    if (kind === "image") images.push(file);
+    else if (kind === "pdf") pdfs.push(file);
+    else
+      rejected.push({
+        name: file.name,
+        code: "unsupported-type",
+        message: "Unsupported file type. Use JPG, PNG, WEBP, AVIF or PDF.",
+      });
+  }
+
+  const [imageResult, pdfResult] = await Promise.all([
+    fileStore.addFiles("image", images),
+    fileStore.addFiles("pdf-compress", pdfs),
+  ]);
+
+  return {
+    imageCount: imageResult.added.length,
+    pdfCount: pdfResult.added.length,
+    rejected: [...rejected, ...imageResult.rejected, ...pdfResult.rejected],
+  };
+}
