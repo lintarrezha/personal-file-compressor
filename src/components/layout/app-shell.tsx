@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState, type ReactNode } from "react";
+import { useCallback, useRef, useState, type ReactNode } from "react";
 import { Menu } from "lucide-react";
 import { Brand } from "@/components/common/brand";
 import { MobileDrawer } from "@/components/navigation/mobile-drawer";
@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 export function AppShell({ children }: { children: ReactNode }) {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const closeDrawer = useCallback(() => setDrawerOpen(false), []);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
 
   return (
     <div className="min-h-dvh">
@@ -22,6 +23,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         {/* Mobile: top bar with menu button */}
         <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b bg-background px-3 lg:hidden">
           <Button
+            ref={menuButtonRef}
             variant="ghost"
             size="icon"
             aria-label="Open menu"
@@ -39,7 +41,11 @@ export function AppShell({ children }: { children: ReactNode }) {
         </main>
       </div>
 
-      <MobileDrawer open={drawerOpen} onClose={closeDrawer} />
+      <MobileDrawer
+        open={drawerOpen}
+        onClose={closeDrawer}
+        returnFocusRef={menuButtonRef}
+      />
     </div>
   );
 }

@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button, buttonStyles } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useHistory } from "@/hooks/use-history";
-import { formatBytes, formatDateTime, formatReduction } from "@/lib/file/formatter";
+import { formatBytes, formatDateTime, reductionPercent } from "@/lib/file/formatter";
 
 export function HistoryView() {
   const { records, remove, clear } = useHistory();
@@ -46,7 +46,7 @@ export function HistoryView() {
       <Card>
         <ul className="divide-y">
           {records.map((record) => {
-            const reduction = formatReduction(record.originalSize, record.outputSize);
+            const reduction = reductionPercent(record.originalSize, record.outputSize);
             return (
               <li key={record.id} className="flex items-center gap-3 p-4">
                 <div className="min-w-0 flex-1">
@@ -60,8 +60,15 @@ export function HistoryView() {
                       <dt className="sr-only">Output size</dt>
                       <dd>{record.outputSize === null ? "No output" : formatBytes(record.outputSize)}</dd>
                     </div>
-                    {reduction ? (
-                      <div><dt className="sr-only">Reduction</dt><dd>{reduction} smaller</dd></div>
+                    {reduction !== null ? (
+                      <div>
+                        <dt className="sr-only">Reduction</dt>
+                        <dd>
+                          {reduction >= 0
+                            ? `${reduction}% smaller`
+                            : `${Math.abs(reduction)}% larger`}
+                        </dd>
+                      </div>
                     ) : null}
                     <div><dt className="sr-only">Date</dt><dd>{formatDateTime(record.processedAt)}</dd></div>
                   </dl>

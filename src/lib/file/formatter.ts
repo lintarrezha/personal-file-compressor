@@ -12,14 +12,22 @@ export function formatBytes(bytes: number): string {
   return `${index === 0 ? value : value.toFixed(1)} ${units[index]}`;
 }
 
-// Returns e.g. "42%" or null when the output is not smaller than the original.
+// How much smaller the output is, in percent. Negative means it got larger.
+export function reductionPercent(
+  originalSize: number,
+  outputSize: number | null,
+): number | null {
+  if (outputSize === null || originalSize <= 0) return null;
+  return Math.round((1 - outputSize / originalSize) * 100);
+}
+
+// Returns e.g. "42%" (or "-12%" when the output is larger), or null.
 export function formatReduction(
   originalSize: number,
   outputSize: number | null,
 ): string | null {
-  if (outputSize === null || originalSize <= 0) return null;
-  const percent = Math.round((1 - outputSize / originalSize) * 100);
-  return `${percent}%`;
+  const percent = reductionPercent(originalSize, outputSize);
+  return percent === null ? null : `${percent}%`;
 }
 
 export function formatDateTime(isoDate: string): string {

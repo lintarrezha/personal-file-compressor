@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type RefObject } from "react";
 import { X } from "lucide-react";
 import { SidebarNav } from "@/components/navigation/sidebar-nav";
 import { Button } from "@/components/ui/button";
@@ -8,15 +8,17 @@ import { Button } from "@/components/ui/button";
 interface MobileDrawerProps {
   open: boolean;
   onClose: () => void;
+  // The menu button. Focus goes back to it when the drawer closes.
+  returnFocusRef: RefObject<HTMLButtonElement | null>;
 }
 
-export function MobileDrawer({ open, onClose }: MobileDrawerProps) {
+export function MobileDrawer({ open, onClose, returnFocusRef }: MobileDrawerProps) {
   const panelRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!open) return;
 
-    const previouslyFocused = document.activeElement as HTMLElement | null;
+    const returnTarget = returnFocusRef.current;
     document.body.style.overflow = "hidden"; // stop the page scrolling behind
     panelRef.current?.querySelector<HTMLElement>("button, a")?.focus();
 
@@ -55,9 +57,9 @@ export function MobileDrawer({ open, onClose }: MobileDrawerProps) {
       document.removeEventListener("keydown", onKeyDown);
       wide.removeEventListener("change", onWide);
       document.body.style.overflow = "";
-      previouslyFocused?.focus();
+      returnTarget?.focus();
     };
-  }, [open, onClose]);
+  }, [open, onClose, returnFocusRef]);
 
   if (!open) return null;
 

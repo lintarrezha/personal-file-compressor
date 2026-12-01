@@ -7,3 +7,11 @@ export interface PdfPreferences {
   level: PdfLevel;
   visualDpi: PdfDpi;
 }
+
+// What the user chose on the PDF Compressor page.
+export interface PdfSettings {
+  mode: PdfMode;
+  level: PdfLevel;
+  visualDpi: PdfDpi;
+  removeMetadata: boolean; // Preserve content mode only
+}

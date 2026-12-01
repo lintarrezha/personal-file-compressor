@@ -3,16 +3,24 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "check:deps": "node scripts/check-dependencies.mjs",
+    "postinstall": "node scripts/copy-pdfjs-assets.mjs",
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "predev": "node scripts/copy-pdfjs-assets.mjs",
+    "prebuild": "node scripts/copy-pdfjs-assets.mjs"
+    
   },
   "dependencies": {
+    "@cantoo/pdf-lib": "^2.11.1",
     "clsx": "^2.1.1",
+    "fflate": "^0.8.3",
     "geist": "^1.9.2",
     "lucide-react": "^1.84.0",
     "next": "16.4.6",
+    "pdfjs-dist": "^6.5.438",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "tailwind-merge": "^3.7.1"

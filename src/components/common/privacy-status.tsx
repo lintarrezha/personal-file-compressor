@@ -1,9 +1,9 @@
 import { Lock } from "lucide-react";
 import { Card } from "@/components/ui/card";
 
-// Honest wording for Phase 1: files are only READ locally to show details.
-// The full "processed locally" sentence will be used after the network
-// audit in the security phase confirms it for the real processing engines.
+// Image and PDF compression were checked in a real browser: no request leaves
+// the device while files are selected, previewed or compressed. The PDF Merger
+// gets the same audit when it is built.
 export function PrivacyStatus() {
   return (
     <Card className="flex items-start gap-3 p-5">
@@ -13,8 +13,8 @@ export function PrivacyStatus() {
       <div>
         <h2 className="text-sm font-semibold">Local only</h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          Files you select are read only in your browser. Privy has no server
-          that receives them, and nothing is uploaded.
+          Images and PDFs are processed in your browser and are never
+          uploaded. Privy has no server that receives your files.
         </p>
       </div>
     </Card>

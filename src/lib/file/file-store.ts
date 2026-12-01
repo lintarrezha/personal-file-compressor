@@ -13,11 +13,14 @@ import {
 } from "@/config/files";
 import { readImageDimensions } from "@/lib/file/metadata";
 import { createObjectUrlRegistry } from "@/lib/file/object-url";
+import { PDF_ERROR_MESSAGES, PdfOpenError } from "@/lib/pdf/pdfjs";
 import { detectKind, validateFile } from "@/lib/file/validation";
+import { makeId } from "@/lib/utils/id";
 import type {
   AddFilesResult,
   FileItem,
   FileKind,
+  FileOutput,
   RejectedFile,
   Workspace,
 } from "@/types/file";
@@ -42,11 +45,9 @@ function setItems(workspace: Workspace, items: readonly FileItem[]): void {
   emit();
 }
 
-function makeId(): string {
-  if (typeof crypto !== "undefined" && "randomUUID" in crypto) {
-    return crypto.randomUUID();
-  }
-  return `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+// The preview of a compressed result uses its own Object URL key.
+function outputKey(id: string): string {
+  return `${id}:output`;
 }
 
 // Two files count as the same when name, size and modified time all match.
@@ -66,10 +67,12 @@ function createItem(file: File, kind: FileKind): FileItem {
     // Only images get a preview in Phase 1. The URL is revoked on removal.
     originalPreview: kind === "image" ? urlRegistry.create(id, file) : null,
     outputPreview: null,
+    output: null,
     originalSize: file.size,
     outputSize: null,
     width: null,
     height: null,
+    pageCount: null,
     error: null,
   };
 }
@@ -100,6 +103,42 @@ async function loadImageDetails(
       status: "failed",
       error:
         "This image could not be read. The file may be damaged, or this browser may not support the format.",
+    });
+  }
+}
+
+// PDFs are read one after another, so adding many files does not start many
+// PDF.js workers at the same moment.
+let pdfDetailsQueue: Promise<void> = Promise.resolve();
+
+function isStillListed(workspace: Workspace, id: string): boolean {
+  return state[workspace].some((item) => item.id === id);
+}
+
+async function loadPdfDetails(
+  workspace: Workspace,
+  item: FileItem,
+): Promise<void> {
+  if (!isStillListed(workspace, item.id)) return;
+  try {
+    // PDF.js is large, so it is loaded only when a PDF is really added.
+    const { readPdfDetails } = await import("@/lib/pdf/inspector");
+    const details = await readPdfDetails(item.file);
+    if (!isStillListed(workspace, item.id)) return; // removed in the meantime
+    const preview = details.thumbnail
+      ? urlRegistry.create(item.id, details.thumbnail)
+      : null;
+    patchItem(workspace, item.id, {
+      pageCount: details.pageCount,
+      originalPreview: preview,
+    });
+  } catch (error) {
+    patchItem(workspace, item.id, {
+      status: "failed",
+      error:
+        error instanceof PdfOpenError
+          ? error.message
+          : PDF_ERROR_MESSAGES.failed,
     });
   }
 }
@@ -166,6 +205,12 @@ export const fileStore = {
       setItems(workspace, [...current, ...added]);
       if (kind === "image") {
         added.forEach((item) => void loadImageDetails(workspace, item));
+      } else {
+        added.forEach((item) => {
+          pdfDetailsQueue = pdfDetailsQueue.then(() =>
+            loadPdfDetails(workspace, item),
+          );
+        });
       }
     }
 
@@ -174,6 +219,7 @@ export const fileStore = {
 
   removeFile(workspace: Workspace, id: string): void {
     urlRegistry.revoke(id);
+    urlRegistry.revoke(outputKey(id));
     setItems(
       workspace,
       state[workspace].filter((item) => item.id !== id),
@@ -181,8 +227,44 @@ export const fileStore = {
   },
 
   clear(workspace: Workspace): void {
-    state[workspace].forEach((item) => urlRegistry.revoke(item.id));
+    state[workspace].forEach((item) => {
+      urlRegistry.revoke(item.id);
+      urlRegistry.revoke(outputKey(item.id));
+    });
     setItems(workspace, EMPTY_ITEMS);
+  },
+
+  // Changes some fields of one file (for example its status).
+  updateItem(
+    workspace: Workspace,
+    id: string,
+    patch: Partial<FileItem>,
+  ): void {
+    patchItem(workspace, id, patch);
+  },
+
+  // Saves a real compression result and creates a temporary preview link.
+  setOutput(workspace: Workspace, id: string, output: FileOutput): void {
+    // The file may have been removed while it was being processed.
+    if (!state[workspace].some((item) => item.id === id)) return;
+    const previewUrl = urlRegistry.create(outputKey(id), output.blob);
+    patchItem(workspace, id, {
+      output,
+      outputSize: output.blob.size,
+      outputPreview: previewUrl,
+      status: "completed",
+      error: null,
+    });
+  },
+
+  // Forgets an earlier result (and releases its memory) before processing again.
+  resetOutput(workspace: Workspace, id: string): void {
+    urlRegistry.revoke(outputKey(id));
+    patchItem(workspace, id, {
+      output: null,
+      outputSize: null,
+      outputPreview: null,
+    });
   },
 
   // Moves a file one step up (-1) or down (+1). Used by the PDF Merger list.
@@ -192,6 +274,18 @@ export const fileStore = {
     const to = from + direction;
     if (from === -1 || to < 0 || to >= list.length) return;
     [list[from], list[to]] = [list[to], list[from]];
+    setItems(workspace, list);
+  },
+
+  // Moves a file to a new position (used by drag and drop in the PDF Merger).
+  reorder(workspace: Workspace, id: string, toIndex: number): void {
+    const list = [...state[workspace]];
+    const from = list.findIndex((item) => item.id === id);
+    if (from === -1 || toIndex < 0 || toIndex >= list.length || from === toIndex) {
+      return;
+    }
+    const [moved] = list.splice(from, 1);
+    list.splice(toIndex, 0, moved);
     setItems(workspace, list);
   },
 

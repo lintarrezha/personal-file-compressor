@@ -7,3 +7,13 @@ export interface ImagePreferences {
   outputFormat: ImageOutputFormat;
   resize: ImageResizeOption;
 }
+
+// What the user chose on the Image Compressor page.
+export interface ImageSettings {
+  preset: ImagePreset | "custom"; // "custom" after the slider is moved by hand
+  quality: number; // 1-100
+  outputFormat: ImageOutputFormat;
+  resize: ImageResizeOption;
+  targetKb: string; // raw text from the input; empty means "no target"
+  shrinkForTarget: boolean; // allow smaller dimensions to reach the target
+}

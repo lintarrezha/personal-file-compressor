@@ -39,6 +39,11 @@ export function useWorkspaceFiles(workspace: Workspace) {
     [workspace],
   );
 
+  const reorder = useCallback(
+    (id: string, toIndex: number) => fileStore.reorder(workspace, id, toIndex),
+    [workspace],
+  );
+
   const dismissRejected = useCallback(() => setRejected([]), []);
 
   return {
@@ -48,6 +53,7 @@ export function useWorkspaceFiles(workspace: Workspace) {
     removeFile,
     clear,
     moveFile,
+    reorder,
     dismissRejected,
   };
 }

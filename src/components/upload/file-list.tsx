@@ -1,8 +1,12 @@
-import { ArrowDown, ArrowUp, FileText, Trash2 } from "lucide-react";
+"use client";
+
+import { useState, type ReactNode } from "react";
+import { ArrowDown, ArrowUp, FileText, GripVertical, Loader2, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { formatBytes, getExtension } from "@/lib/file/formatter";
+import { cn } from "@/lib/utils/cn";
 import type { FileItem, ProcessingStatus } from "@/types/file";
 
 const STATUS_LABEL: Record<ProcessingStatus, string> = {
@@ -26,9 +30,30 @@ interface FileListProps {
   onClear: () => void;
   // When provided, up/down buttons are shown (used by the PDF Merger).
   onMove?: (id: string, direction: -1 | 1) => void;
+  // When provided, rows can also be dragged to a new position (mouse only;
+  // the up/down buttons work with keyboard and touch).
+  onReorder?: (id: string, toIndex: number) => void;
+  // Turns off remove / clear / move (for example while files are processing).
+  disabled?: boolean;
+  // Extra content under the file details and extra buttons before "remove".
+  renderDetails?: (item: FileItem) => ReactNode;
+  renderActions?: (item: FileItem) => ReactNode;
 }
 
-export function FileList({ items, onRemove, onClear, onMove }: FileListProps) {
+export function FileList({
+  items,
+  onRemove,
+  onClear,
+  onMove,
+  onReorder,
+  disabled = false,
+  renderDetails,
+  renderActions,
+}: FileListProps) {
+  const [draggingId, setDraggingId] = useState<string | null>(null);
+  const [overIndex, setOverIndex] = useState<number | null>(null);
+  const canDrag = Boolean(onReorder) && !disabled;
+
   if (items.length === 0) return null;
 
   return (
@@ -37,14 +62,51 @@ export function FileList({ items, onRemove, onClear, onMove }: FileListProps) {
         <h2 className="text-sm font-semibold">
           {items.length === 1 ? "1 file" : `${items.length} files`}
         </h2>
-        <Button variant="ghost" size="sm" onClick={onClear}>
+        <Button variant="ghost" size="sm" onClick={onClear} disabled={disabled}>
           Clear all
         </Button>
       </div>
 
       <ul className="divide-y">
         {items.map((item, index) => (
-          <li key={item.id} className="flex items-center gap-3 p-4">
+          <li
+            key={item.id}
+            draggable={canDrag}
+            onDragStart={(event) => {
+              if (!canDrag) return;
+              setDraggingId(item.id);
+              event.dataTransfer.effectAllowed = "move";
+              event.dataTransfer.setData("text/plain", item.id); // Firefox needs this
+            }}
+            onDragOver={(event) => {
+              if (draggingId === null) return;
+              event.preventDefault();
+              event.dataTransfer.dropEffect = "move";
+              setOverIndex(index);
+            }}
+            onDrop={(event) => {
+              if (draggingId === null) return;
+              event.preventDefault();
+              onReorder?.(draggingId, index);
+              setDraggingId(null);
+              setOverIndex(null);
+            }}
+            onDragEnd={() => {
+              setDraggingId(null);
+              setOverIndex(null);
+            }}
+            className={cn(
+              "flex items-center gap-3 p-4",
+              draggingId === item.id && "opacity-40",
+              draggingId !== null && draggingId !== item.id && overIndex === index && "bg-surface",
+            )}
+          >
+            {canDrag ? (
+              <GripVertical
+                className="-ml-1 hidden size-4 shrink-0 cursor-grab text-muted-foreground sm:block"
+                aria-hidden="true"
+              />
+            ) : null}
             {item.originalPreview ? (
               // A plain <img> is intentional: the source is a temporary local
               // Object URL, which next/image cannot optimise.
@@ -73,6 +135,18 @@ export function FileList({ items, onRemove, onClear, onMove }: FileListProps) {
                   <dt className="sr-only">Size</dt>
                   <dd>{formatBytes(item.originalSize)}</dd>
                 </div>
+                {item.kind === "pdf" ? (
+                  <div className="flex gap-1">
+                    <dt className="sr-only">Pages</dt>
+                    <dd>
+                      {item.pageCount !== null
+                        ? `${item.pageCount} page${item.pageCount === 1 ? "" : "s"}`
+                        : item.error
+                          ? "Pages unavailable"
+                          : "Reading details…"}
+                    </dd>
+                  </div>
+                ) : null}
                 {item.kind === "image" ? (
                   <div className="flex gap-1">
                     <dt className="sr-only">Dimensions</dt>
@@ -89,20 +163,25 @@ export function FileList({ items, onRemove, onClear, onMove }: FileListProps) {
               {item.error ? (
                 <p className="mt-1 text-xs text-error">{item.error}</p>
               ) : null}
+              {renderDetails?.(item)}
             </div>
 
-            <Badge tone={statusTone(item.status)} className="hidden sm:inline-flex">
+            <Badge tone={statusTone(item.status)} className="hidden gap-1 sm:inline-flex">
+              {item.status === "processing" ? (
+                <Loader2 className="size-3 animate-spin" aria-hidden="true" />
+              ) : null}
               {STATUS_LABEL[item.status]}
             </Badge>
 
             <div className="flex shrink-0 items-center">
+              {renderActions?.(item)}
               {onMove ? (
                 <>
                   <Button
                     variant="ghost"
                     size="icon"
                     aria-label={`Move ${item.name} up`}
-                    disabled={index === 0}
+                    disabled={disabled || index === 0}
                     onClick={() => onMove(item.id, -1)}
                   >
                     <ArrowUp className="size-4" aria-hidden="true" />
@@ -111,7 +190,7 @@ export function FileList({ items, onRemove, onClear, onMove }: FileListProps) {
                     variant="ghost"
                     size="icon"
                     aria-label={`Move ${item.name} down`}
-                    disabled={index === items.length - 1}
+                    disabled={disabled || index === items.length - 1}
                     onClick={() => onMove(item.id, 1)}
                   >
                     <ArrowDown className="size-4" aria-hidden="true" />
@@ -122,6 +201,7 @@ export function FileList({ items, onRemove, onClear, onMove }: FileListProps) {
                 variant="ghost"
                 size="icon"
                 aria-label={`Remove ${item.name}`}
+                disabled={disabled}
                 onClick={() => onRemove(item.id)}
               >
                 <Trash2 className="size-4" aria-hidden="true" />

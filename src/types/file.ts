@@ -11,6 +11,19 @@ export type ProcessingStatus =
   | "failed"
   | "cancelled";
 
+// The result of a real compression. Kept in memory only.
+export interface FileOutput {
+  blob: Blob;
+  fileName: string;
+  mimeType: string;
+  formatLabel: string; // for example "JPG"
+  width: number | null;
+  height: number | null;
+  note: string | null; // extra explanation shown to the user
+  pageCount?: number | null; // PDF results only
+  targetMet: boolean | null; // null when no target size was requested
+}
+
 export interface FileItem {
   id: string;
   file: File;
@@ -19,11 +32,13 @@ export interface FileItem {
   kind: FileKind;
   status: ProcessingStatus;
   originalPreview: string | null; // temporary Object URL (images only)
-  outputPreview: string | null; // filled in later phases
+  outputPreview: string | null; // temporary Object URL of the result
+  output: FileOutput | null;
   originalSize: number; // bytes
-  outputSize: number | null; // filled in later phases
+  outputSize: number | null;
   width: number | null; // images only, read locally
   height: number | null;
+  pageCount: number | null; // PDFs only, read locally
   error: string | null;
 }
 

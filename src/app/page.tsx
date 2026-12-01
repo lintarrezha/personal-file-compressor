@@ -17,7 +17,7 @@ export default function OverviewPage() {
           title="Image Compressor"
           description="Make photos and scans smaller."
           formats="JPG, JPEG, PNG, WEBP, AVIF"
-          status="Coming in Phase 2"
+          status="Ready"
         />
         <ToolCard
           href="/pdf/compress"
@@ -25,7 +25,7 @@ export default function OverviewPage() {
           title="PDF Compressor"
           description="Reduce the size of PDF documents."
           formats="PDF optimization and preview"
-          status="Coming in Phase 3"
+          status="Ready"
         />
         <ToolCard
           href="/pdf/merge"
@@ -33,7 +33,7 @@ export default function OverviewPage() {
           title="PDF Merger"
           description="Combine several PDFs into one."
           formats="Reorder, name and download"
-          status="Coming in Phase 4"
+          status="Ready"
         />
       </section>
 

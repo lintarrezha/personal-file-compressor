@@ -39,7 +39,14 @@ export function Dropzone({
     }
   }
 
+  // A drag that carries files comes from outside the page. Dragging a list
+  // row (to reorder it) carries no files and must not light up the drop zone.
+  function carriesFiles(event: DragEvent<HTMLDivElement>): boolean {
+    return Array.from(event.dataTransfer.types).includes("Files");
+  }
+
   function handleDragEnter(event: DragEvent<HTMLDivElement>) {
+    if (!carriesFiles(event)) return;
     event.preventDefault();
     if (disabled) return;
     dragDepth.current += 1;
@@ -47,17 +54,20 @@ export function Dropzone({
   }
 
   function handleDragOver(event: DragEvent<HTMLDivElement>) {
+    if (!carriesFiles(event)) return;
     event.preventDefault(); // required, otherwise the browser refuses the drop
     event.dataTransfer.dropEffect = disabled ? "none" : "copy";
   }
 
   function handleDragLeave(event: DragEvent<HTMLDivElement>) {
+    if (!carriesFiles(event)) return;
     event.preventDefault();
     dragDepth.current = Math.max(0, dragDepth.current - 1);
     if (dragDepth.current === 0) setDragging(false);
   }
 
   function handleDrop(event: DragEvent<HTMLDivElement>) {
+    if (!carriesFiles(event)) return;
     event.preventDefault();
     dragDepth.current = 0;
     setDragging(false);

@@ -58,7 +58,7 @@ export function SettingsView() {
 
       <Section
         title="Image preferences"
-        description="Default values for the Image Compressor. They are applied when compression arrives in Phase 2."
+        description="Starting values for the Image Compressor page. You can still change them there for each batch."
       >
         <SliderField
           label="Default quality"
@@ -81,7 +81,7 @@ export function SettingsView() {
 
       <Section
         title="PDF preferences"
-        description="Default values for the PDF Compressor. They are applied when compression arrives in Phase 3."
+        description="Starting values for the PDF Compressor page. You can still change them there for each batch."
       >
         <div className="space-y-2">
           <p className="text-sm font-medium">Default compression mode</p>
@@ -157,8 +157,9 @@ export function SettingsView() {
           </p>
           <p>
             <span className="font-medium text-foreground">Current status.</span>{" "}
-            In this phase Privy only reads file details such as size and image
-            dimensions. Compression and merging are added in later phases.
+            Image and PDF compression run in your browser, in background
+            workers. The PDF Merger is added in a later phase and will follow
+            the same rules.
           </p>
         </div>
       </Section>
