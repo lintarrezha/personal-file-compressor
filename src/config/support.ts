@@ -7,7 +7,7 @@ export const SUPPORT: {
   // Selama null, halaman Panduan menampilkan "formulir segera tersedia".
   feedbackUrl: string | null;
 } = {
-  ownerName: "Lintar Rezha",
+  ownerName: "Lintar Rezha Candra Krisna",
   donateUrl: "https://sociabuzz.com/lintarrezha/tribe",
   feedbackUrl: null,
 };

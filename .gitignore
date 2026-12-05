@@ -19,7 +19,7 @@
 
 # production
 /build
-.privy-backup/
+/.privy-backup/
 
 # misc
 .DS_Store
