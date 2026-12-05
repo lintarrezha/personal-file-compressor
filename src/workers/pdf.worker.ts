@@ -7,6 +7,7 @@ import {
 } from "@/lib/pdf/compressor";
 import { addToMerge, finishMerge, startMerge } from "@/lib/pdf/merger";
 import type { PdfWorkerRequest, PdfWorkerResponse } from "@/lib/pdf/types";
+import { msg } from "@/i18n/message";
 
 const scope = self as unknown as {
   onmessage: ((event: MessageEvent<PdfWorkerRequest>) => void) | null;
@@ -98,7 +99,7 @@ scope.onmessage = async (event) => {
         id: request.id,
         type: "error",
         code: "failed",
-        message: "Compression failed unexpectedly.",
+        message: msg("compressionFailed"),
       });
     }
   }

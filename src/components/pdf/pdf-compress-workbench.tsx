@@ -13,25 +13,33 @@ import { SelectField } from "@/components/ui/select-field";
 import { Dropzone } from "@/components/upload/dropzone";
 import { FileList } from "@/components/upload/file-list";
 import { RejectedNotice } from "@/components/upload/rejected-notice";
-import { getAcceptString } from "@/config/files";
+import { FILE_RULES, MAX_ZIP_TOTAL_BYTES, getAcceptString } from "@/config/files";
 import {
   PDF_DPI_OPTIONS,
   PDF_LEVEL_OPTIONS,
   PDF_MODE_OPTIONS,
-  VISUAL_COMPRESSION_WARNING,
 } from "@/config/preferences";
 import { useWorkspaceFiles } from "@/hooks/use-file-upload";
+import { useLanguage } from "@/hooks/use-language";
+import { useLeaveWarning } from "@/hooks/use-leave-warning";
 import { usePdfProcessing } from "@/hooks/use-pdf-processing";
 import { usePreferences } from "@/hooks/use-preferences";
-import { downloadMany } from "@/lib/file/download";
+import { downloadBlob, downloadMany } from "@/lib/file/download";
+import { localizeOptions } from "@/i18n";
+import { translateMessage } from "@/i18n/message";
 import { formatBytes } from "@/lib/file/formatter";
+import { createZip, zipFileName } from "@/lib/file/zip";
 import type { PdfSettings } from "@/types/pdf";
 
 export function PdfCompressWorkbench() {
   const { items, rejected, addFiles, removeFile, clear, dismissRejected } =
     useWorkspaceFiles("pdf-compress");
   const { preferences } = usePreferences();
+  const { t } = useLanguage();
+  const tool = t.pdfTool;
   const { job, start, cancel } = usePdfProcessing();
+  const [zipState, setZipState] = useState<"idle" | "working" | "failed">("idle");
+  const [downloadingAll, setDownloadingAll] = useState(false);
   const running = job.running;
 
   // Settings start from the saved defaults. Only what the user changes here is
@@ -47,14 +55,21 @@ export function PdfCompressWorkbench() {
   const isVisual = settings.mode === "visual";
 
   const [confirmingVisual, setConfirmingVisual] = useState(false);
+  // Remembers whether the visual-compression confirmation is for all files.
+  const [confirmAll, setConfirmAll] = useState(false);
   const [previewId, setPreviewId] = useState<string | null>(null);
   const previewItem = items.find((item) => item.id === previewId) ?? null;
 
   // Files that failed to open (password, damaged) are never processed.
-  const readyItems = items.filter((item) => item.error === null && item.pageCount !== null);
+  // A file is readable once it has a page count. A file that failed while
+  // compressing keeps its page count, so it can be tried again.
+  const readyItems = items.filter((item) => item.pageCount !== null);
   const stillReading = items.some((item) => item.error === null && item.pageCount === null);
 
   const completed = items.filter((item) => item.output !== null);
+  // Files that are not done yet: new ones, failed ones and cancelled ones.
+  const pending = readyItems.filter((item) => item.output === null);
+  const { markUnsaved } = useLeaveWarning(running, completed.length > 0);
   const totalOriginal = completed.reduce((sum, item) => sum + item.originalSize, 0);
   const totalOutput = completed.reduce(
     (sum, item) => sum + (isNotSmaller(item) ? item.originalSize : (item.outputSize ?? 0)),
@@ -66,21 +81,46 @@ export function PdfCompressWorkbench() {
     setConfirmingVisual(false);
   }
 
-  function handleCompressClick() {
-    // Visual compression changes the document, so ask first.
-    if (isVisual) setConfirmingVisual(true);
-    else void start(items, settings);
+  async function runCompression(list: typeof items) {
+    await start(list, settings);
+    markUnsaved();
   }
 
+  // all = true compresses every readable file again, not only the unfinished ones.
+  function handleCompressClick(all: boolean) {
+    setConfirmAll(all);
+    // Visual compression changes the document, so ask first.
+    if (isVisual) setConfirmingVisual(true);
+    else void runCompression(all ? readyItems : pending);
+  }
+
+  // Files that came out larger are downloaded as the original instead.
+  const downloads = completed.map((item) =>
+    isNotSmaller(item)
+      ? { blob: item.file as Blob, fileName: item.name }
+      : { blob: item.output!.blob, fileName: item.output!.fileName },
+  );
+  const zipTotalBytes = downloads.reduce((sum, file) => sum + file.blob.size, 0);
+  const zipTooBig = zipTotalBytes > MAX_ZIP_TOTAL_BYTES;
+
   async function handleDownloadAll() {
-    // Files that came out larger are downloaded as the original instead.
-    await downloadMany(
-      completed.map((item) =>
-        isNotSmaller(item)
-          ? { blob: item.file as Blob, fileName: item.name }
-          : { blob: item.output!.blob, fileName: item.output!.fileName },
-      ),
-    );
+    // The downloads are spread out over time, so block a second click meanwhile.
+    setDownloadingAll(true);
+    try {
+      await downloadMany(downloads);
+    } finally {
+      setDownloadingAll(false);
+    }
+  }
+
+  async function handleDownloadZip() {
+    setZipState("working");
+    try {
+      downloadBlob(await createZip(downloads), zipFileName());
+      setZipState("idle");
+    } catch {
+      setZipState("failed");
+    }
   }
 
   const overall = job.total > 0 ? (job.finished + job.fraction) / job.total : 0;
@@ -89,9 +129,9 @@ export function PdfCompressWorkbench() {
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
       <div className="space-y-4">
         <Dropzone
-          title="Drop your PDF files here"
-          hint="or browse your device"
-          formats="PDF, up to 100 MB each"
+          title={tool.dropTitle}
+          hint={t.upload.browseHint}
+          formats={tool.dropFormats(`${FILE_RULES.pdf.maxBytes / (1024 * 1024)} MB`)}
           accept={getAcceptString("pdf")}
           disabled={running}
           onFiles={(files) => void addFiles(files)}
@@ -133,43 +173,41 @@ export function PdfCompressWorkbench() {
       </div>
 
       <Card className="h-fit p-5">
-        <h2 className="mb-4 text-sm font-semibold">Compression settings</h2>
+        <h2 className="mb-4 text-sm font-semibold">{tool.settingsTitle}</h2>
 
         <fieldset disabled={running} className="space-y-5">
-          <legend className="sr-only">Compression settings</legend>
+          <legend className="sr-only">{tool.settingsTitle}</legend>
 
           <div className="space-y-2">
-            <p className="text-sm font-medium">Mode</p>
+            <p className="text-sm font-medium">{tool.mode}</p>
             <SegmentedControl
-              label="Compression mode"
+              label={tool.modeAria}
               value={settings.mode}
-              options={PDF_MODE_OPTIONS}
+              options={localizeOptions(PDF_MODE_OPTIONS, t.options.pdfMode)}
               onChange={(mode) => changeSettings({ mode })}
             />
             <p className="text-xs text-muted-foreground">
-              {isVisual
-                ? "Draws every page as a picture and builds a new PDF. Can shrink files a lot."
-                : "Keeps text, links and page size. Pictures inside the PDF are recompressed."}
+              {isVisual ? tool.modeVisualHint : tool.modePreserveHint}
             </p>
           </div>
 
           <div className="space-y-2">
-            <p className="text-sm font-medium">Level</p>
+            <p className="text-sm font-medium">{tool.level}</p>
             <SegmentedControl
-              label="Compression level"
+              label={tool.levelAria}
               value={settings.level}
-              options={PDF_LEVEL_OPTIONS}
+              options={localizeOptions(PDF_LEVEL_OPTIONS, t.options.pdfLevel)}
               onChange={(level) => changeSettings({ level })}
             />
             <p className="text-xs text-muted-foreground">
-              Low keeps more picture quality. High makes smaller files.
+              {tool.levelHint}
             </p>
           </div>
 
           <SelectField
-            label="Resolution for Visual compression"
+            label={tool.visualDpi}
             value={settings.visualDpi}
-            options={PDF_DPI_OPTIONS}
+            options={localizeOptions(PDF_DPI_OPTIONS, t.options.pdfDpi)}
             disabled={!isVisual}
             onChange={(visualDpi) => changeSettings({ visualDpi })}
           />
@@ -183,9 +221,9 @@ export function PdfCompressWorkbench() {
               className="mt-0.5 size-4 cursor-pointer accent-primary disabled:cursor-not-allowed"
             />
             <span>
-              Remove document metadata
+              {tool.metadataLabel}
               <span className="block text-xs text-muted-foreground">
-                Title, author, creator and dates. Visual compression never keeps them.
+                {tool.metadataHint}
               </span>
             </span>
           </label>
@@ -194,7 +232,7 @@ export function PdfCompressWorkbench() {
         {isVisual ? (
           <p className="mt-5 flex items-start gap-2 rounded-control border border-error/30 bg-error/5 p-3 text-xs text-muted-foreground">
             <AlertTriangle className="mt-0.5 size-4 shrink-0 text-error" aria-hidden="true" />
-            <span>{VISUAL_COMPRESSION_WARNING}</span>
+            <span>{tool.visualWarning}</span>
           </p>
         ) : null}
 
@@ -202,62 +240,106 @@ export function PdfCompressWorkbench() {
           {running ? (
             <>
               <p className="text-sm" role="status">
-                File {Math.min(job.finished + 1, job.total)} of {job.total}
-                {job.label ? `: ${job.label}` : ""}
+                {tool.fileOf(
+                  Math.min(job.finished + 1, job.total),
+                  job.total,
+                  job.label ? translateMessage(job.label, t) : null,
+                )}
               </p>
-              <Progress value={overall} label="PDF compression progress" />
+              <Progress value={overall} label={tool.progress} />
               <Button variant="secondary" className="w-full" onClick={cancel}>
-                Cancel
+                {t.common.cancel}
               </Button>
             </>
           ) : confirmingVisual ? (
-            <div className="space-y-3 rounded-control border p-3" role="alertdialog" aria-label="Confirm Visual compression">
-              <p className="text-sm font-medium">Convert pages to pictures?</p>
+            <div className="space-y-3 rounded-control border p-3" role="alertdialog" aria-label={tool.confirmAria}>
+              <p className="text-sm font-medium">{tool.confirmTitle}</p>
               <p className="text-xs text-muted-foreground">
-                The result will not have selectable text, links or forms. Your
-                original file is not changed.
+                {tool.confirmBody}
               </p>
               <div className="flex gap-2">
                 <Button
                   className="flex-1"
                   onClick={() => {
                     setConfirmingVisual(false);
-                    void start(items, settings);
+                    void runCompression(confirmAll ? readyItems : pending);
                   }}
                 >
-                  Continue
+                  {tool.continue}
                 </Button>
                 <Button variant="secondary" onClick={() => setConfirmingVisual(false)}>
-                  Cancel
+                  {t.common.cancel}
                 </Button>
               </div>
             </div>
           ) : (
-            <Button
-              className="w-full"
-              disabled={readyItems.length === 0 || stillReading}
-              onClick={handleCompressClick}
-            >
-              {stillReading
-                ? "Reading files…"
-                : readyItems.length === 0
-                  ? "Compress PDFs"
-                  : `Compress ${readyItems.length} PDF${readyItems.length === 1 ? "" : "s"}`}
-            </Button>
+            <>
+              <Button
+                className="w-full"
+                disabled={readyItems.length === 0 || stillReading}
+                onClick={() => handleCompressClick(pending.length === 0)}
+              >
+                {stillReading
+                  ? tool.reading
+                  : readyItems.length === 0
+                    ? tool.compressIdle
+                    : pending.length > 0
+                      ? tool.compressCount(pending.length)
+                      : t.results.recompressAll(readyItems.length)}
+              </Button>
+              {!stillReading && pending.length > 0 && completed.length > 0 ? (
+                <Button
+                  variant="secondary"
+                  className="w-full"
+                  onClick={() => handleCompressClick(true)}
+                >
+                  {t.results.recompressAll(readyItems.length)}
+                </Button>
+              ) : null}
+            </>
           )}
 
           {!running && completed.length > 0 ? (
             <>
               <p className="text-sm text-muted-foreground" role="status">
-                {formatBytes(totalOriginal)} to {formatBytes(totalOutput)} across{" "}
-                {completed.length} file{completed.length === 1 ? "" : "s"}.
+                {t.results.summary(
+                  formatBytes(totalOriginal),
+                  formatBytes(totalOutput),
+                  completed.length,
+                )}
               </p>
-              <Button variant="secondary" className="w-full" onClick={() => void handleDownloadAll()}>
-                Download all ({completed.length})
+              <Button
+                variant="secondary"
+                className="w-full"
+                disabled={zipState === "working" || downloadingAll}
+                onClick={() => void handleDownloadAll()}
+              >
+                {downloadingAll ? t.results.downloading : t.results.downloadAll(completed.length)}
               </Button>
+              {completed.length >= 2 ? (
+                <>
+                  <Button
+                    variant="secondary"
+                    className="w-full"
+                    disabled={zipTooBig || zipState === "working" || downloadingAll}
+                    onClick={() => void handleDownloadZip()}
+                  >
+                    {zipState === "working" ? t.results.zipping : t.results.downloadZip}
+                  </Button>
+                  {zipTooBig ? (
+                    <p className="text-xs text-muted-foreground">
+                      {t.results.zipTooBig(formatBytes(MAX_ZIP_TOTAL_BYTES))}
+                    </p>
+                  ) : null}
+                  {zipState === "failed" ? (
+                    <p className="text-xs text-error" role="alert">
+                      {t.results.zipFailed}
+                    </p>
+                  ) : null}
+                </>
+              ) : null}
               <p className="text-xs text-muted-foreground">
-                Files are saved one by one. Any file that did not get smaller is
-                saved as the original.
+                {t.results.downloadNote}
               </p>
             </>
           ) : null}
@@ -275,14 +357,15 @@ function PdfPreviewButton({
   item: { id: string; name: string };
   onPreview: (id: string) => void;
 }) {
+  const { t } = useLanguage();
   return (
     <Button
       variant="ghost"
       size="sm"
-      aria-label={`Preview ${item.name}`}
+      aria-label={t.pdfTool.previewAria(item.name)}
       onClick={() => onPreview(item.id)}
     >
-      Preview
+      {t.pdfTool.preview}
     </Button>
   );
 }

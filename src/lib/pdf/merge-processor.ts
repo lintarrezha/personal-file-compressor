@@ -11,6 +11,7 @@ import { addHistoryRecord } from "@/lib/storage/history";
 import { formatBytes } from "@/lib/file/formatter";
 import { makeId } from "@/lib/utils/id";
 import type { FileItem } from "@/types/file";
+import { msg } from "@/i18n/message";
 
 export interface MergeResult {
   blob: Blob;
@@ -85,7 +86,11 @@ export async function startMergeJob(
   if (totalBytes > MAX_MERGE_TOTAL_BYTES) {
     setJobState({
       ...IDLE_MERGE_JOB,
-      error: `The files are ${formatBytes(totalBytes)} in total. The limit is ${formatBytes(MAX_MERGE_TOTAL_BYTES)}, because the merged file is built in memory.`,
+      error: msg(
+        "mergeTooBig",
+        formatBytes(totalBytes),
+        formatBytes(MAX_MERGE_TOTAL_BYTES),
+      ),
     });
     return;
   }
@@ -103,7 +108,7 @@ export async function startMergeJob(
       error: null,
     });
 
-  update("Starting…");
+  update(msg("progressStarting"));
   const backend = createBackend();
   activeBackend = backend;
 
@@ -112,7 +117,7 @@ export async function startMergeJob(
 
     for (const item of items) {
       if (cancelRequested) throw new CancelledError();
-      update(`Adding ${item.name}`);
+      update(msg("progressAdding", item.name));
 
       const bytes = await item.file.arrayBuffer();
       let added: number;
@@ -120,31 +125,31 @@ export async function startMergeJob(
         added = await backend.mergeAdd(bytes);
       } catch (error) {
         if (error instanceof CancelledError) throw error;
-        const reason = error instanceof Error ? error.message : "It could not be combined.";
-        throw new Error(`${item.name}: ${reason}`);
+        const reason =
+          error instanceof Error ? error.message : msg("mergeCouldNotCombine");
+        throw new Error(msg("mergeFileError", item.name, reason));
       }
       // Each source must contribute exactly its own pages.
       if (added !== item.pageCount) {
-        throw new Error(
-          `${item.name}: the page count did not match, so the merge was stopped.`,
-        );
+        throw new Error(msg("mergeCountMismatch", item.name));
       }
       finished++;
       update(null);
     }
 
     if (cancelRequested) throw new CancelledError();
-    update("Saving the merged PDF…");
+    update(msg("progressSavingMerged"));
     const output = await backend.mergeFinish();
 
     // Safety check: no page may be missing or added.
     if (output.pageCount !== expectedPages) {
-      throw new Error("The merged file did not pass the page-count check, so it was discarded.");
+      throw new Error(msg("mergePageCheck"));
     }
 
     const blob = new Blob([output.bytes], { type: "application/pdf" });
     addHistoryRecord({
       id: makeId(),
+      tool: "pdf-merge",
       fileName,
       format: "PDF",
       originalSize: totalBytes,
@@ -165,10 +170,11 @@ export async function startMergeJob(
         error:
           error instanceof Error
             ? error.message
-            : "The PDFs could not be merged.",
+            : msg("mergeFailed"),
       });
       addHistoryRecord({
         id: makeId(),
+        tool: "pdf-merge",
         fileName,
         format: "PDF",
         originalSize: totalBytes,

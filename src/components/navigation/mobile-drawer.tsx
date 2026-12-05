@@ -4,6 +4,7 @@ import { useEffect, useRef, type RefObject } from "react";
 import { X } from "lucide-react";
 import { SidebarNav } from "@/components/navigation/sidebar-nav";
 import { Button } from "@/components/ui/button";
+import { useLanguage } from "@/hooks/use-language";
 
 interface MobileDrawerProps {
   open: boolean;
@@ -14,6 +15,7 @@ interface MobileDrawerProps {
 
 export function MobileDrawer({ open, onClose, returnFocusRef }: MobileDrawerProps) {
   const panelRef = useRef<HTMLDivElement>(null);
+  const { t } = useLanguage();
 
   useEffect(() => {
     if (!open) return;
@@ -75,14 +77,14 @@ export function MobileDrawer({ open, onClose, returnFocusRef }: MobileDrawerProp
         ref={panelRef}
         role="dialog"
         aria-modal="true"
-        aria-label="Navigation menu"
+        aria-label={t.nav.menuTitle}
         className="absolute inset-y-0 left-0 w-72 max-w-[85vw] border-r bg-surface shadow-card"
       >
         <Button
           variant="ghost"
           size="icon"
           onClick={onClose}
-          aria-label="Close menu"
+          aria-label={t.nav.closeMenu}
           className="absolute top-5 right-3"
         >
           <X className="size-5" aria-hidden="true" />

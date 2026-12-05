@@ -9,14 +9,17 @@ import { Progress } from "@/components/ui/progress";
 import { Dropzone } from "@/components/upload/dropzone";
 import { FileList } from "@/components/upload/file-list";
 import { RejectedNotice } from "@/components/upload/rejected-notice";
-import { getAcceptString } from "@/config/files";
+import { FILE_RULES, getAcceptString } from "@/config/files";
 import {
   DEFAULT_MERGE_NAME,
   MAX_MERGE_TOTAL_BYTES,
   MIN_MERGE_FILES,
 } from "@/config/merge";
+import { useLanguage } from "@/hooks/use-language";
+import { useLeaveWarning } from "@/hooks/use-leave-warning";
 import { usePdfMerge } from "@/hooks/use-pdf-merge";
 import { useWorkspaceFiles } from "@/hooks/use-file-upload";
+import { translateMessage } from "@/i18n/message";
 import { downloadBlob } from "@/lib/file/download";
 import { toPdfFileName } from "@/lib/file/file-name";
 import { formatBytes } from "@/lib/file/formatter";
@@ -32,8 +35,11 @@ export function PdfMergeWorkbench() {
     reorder,
     dismissRejected,
   } = useWorkspaceFiles("pdf-merge");
+  const { t } = useLanguage();
+  const tool = t.mergeTool;
   const { job, start, cancel, clearResult } = usePdfMerge();
   const running = job.running;
+  const { markUnsaved } = useLeaveWarning(running, job.result !== null);
 
   const [nameInput, setNameInput] = useState(DEFAULT_MERGE_NAME);
   const [previewing, setPreviewing] = useState(false);
@@ -64,9 +70,9 @@ export function PdfMergeWorkbench() {
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
       <div className="space-y-4">
         <Dropzone
-          title="Drop the PDFs you want to combine"
-          hint="or browse your device"
-          formats="PDF, up to 100 MB each"
+          title={tool.dropTitle}
+          hint={t.upload.browseHint}
+          formats={t.pdfTool.dropFormats(`${FILE_RULES.pdf.maxBytes / (1024 * 1024)} MB`)}
           accept={getAcceptString("pdf")}
           disabled={running}
           onFiles={afterChange((files: File[]) => void addFiles(files))}
@@ -91,36 +97,33 @@ export function PdfMergeWorkbench() {
         />
         {items.length > 1 ? (
           <p className="text-sm text-muted-foreground">
-            Pages are combined in the order shown above. Drag a file, or use
-            the arrows, to change the order.
-            {skippedCount > 0
-              ? ` ${skippedCount} file${skippedCount === 1 ? "" : "s"} that could not be read will be left out.`
-              : ""}
+            {tool.orderNote}
+            {skippedCount > 0 ? ` ${tool.skipped(skippedCount)}` : ""}
           </p>
         ) : null}
       </div>
 
       <Card className="h-fit p-5">
-        <h2 className="mb-4 text-sm font-semibold">Merge</h2>
+        <h2 className="mb-4 text-sm font-semibold">{tool.title}</h2>
 
         <dl className="mb-5 grid grid-cols-3 gap-3 text-sm">
           <div className="rounded-control bg-surface p-3">
-            <dt className="text-xs text-muted-foreground">Files</dt>
+            <dt className="text-xs text-muted-foreground">{tool.files}</dt>
             <dd className="mt-0.5 font-medium">{readyItems.length}</dd>
           </div>
           <div className="rounded-control bg-surface p-3">
-            <dt className="text-xs text-muted-foreground">Pages</dt>
+            <dt className="text-xs text-muted-foreground">{tool.pages}</dt>
             <dd className="mt-0.5 font-medium">{totalPages}</dd>
           </div>
           <div className="rounded-control bg-surface p-3">
-            <dt className="text-xs text-muted-foreground">Size</dt>
+            <dt className="text-xs text-muted-foreground">{tool.size}</dt>
             <dd className="mt-0.5 font-medium">{formatBytes(totalBytes)}</dd>
           </div>
         </dl>
 
         <div className="space-y-1.5">
           <label htmlFor="merged-name" className="text-sm font-medium">
-            Output file name
+            {tool.outputName}
           </label>
           <div className="flex items-center gap-2">
             <input
@@ -135,46 +138,48 @@ export function PdfMergeWorkbench() {
             <span className="text-sm text-muted-foreground">.pdf</span>
           </div>
           <p className="text-xs text-muted-foreground break-words">
-            Will be saved as {outputName}
+            {tool.saveAs(outputName)}
           </p>
         </div>
 
         <div className="mt-5 space-y-3">
           {tooBig ? (
             <p role="alert" className="text-sm text-error">
-              The files add up to {formatBytes(totalBytes)}. The limit is{" "}
-              {formatBytes(MAX_MERGE_TOTAL_BYTES)}, because the merged file is
-              built in memory. Remove some files to continue.
+              {tool.tooBig(formatBytes(totalBytes), formatBytes(MAX_MERGE_TOTAL_BYTES))}
             </p>
           ) : null}
 
           {job.error ? (
             <p role="alert" className="text-sm text-error">
-              {job.error}
+              {translateMessage(job.error, t)}
             </p>
           ) : null}
 
           {running ? (
             <>
               <p className="text-sm break-words" role="status">
-                {job.label ?? "Working…"} ({Math.min(job.finished + 1, job.total)} of {job.total})
+                {tool.progress(
+                  job.label ? translateMessage(job.label, t) : tool.working,
+                  Math.min(job.finished + 1, job.total),
+                  job.total,
+                )}
               </p>
-              <Progress value={overall} label="PDF merge progress" />
+              <Progress value={overall} label={tool.progressAria} />
               <Button variant="secondary" className="w-full" onClick={cancel}>
-                Cancel
+                {t.common.cancel}
               </Button>
             </>
           ) : (
             <Button
               className="w-full"
               disabled={!canMerge}
-              onClick={() => void start(items, outputName)}
+              onClick={() => void start(items, outputName).then(markUnsaved)}
             >
               {stillReading
-                ? "Reading files…"
+                ? tool.reading
                 : readyItems.length < MIN_MERGE_FILES
-                  ? `Add at least ${MIN_MERGE_FILES} PDFs`
-                  : `Merge ${readyItems.length} PDFs`}
+                  ? tool.addAtLeast(MIN_MERGE_FILES)
+                  : tool.mergeCount(readyItems.length)}
             </Button>
           )}
 
@@ -183,8 +188,12 @@ export function PdfMergeWorkbench() {
               <p className="flex items-start gap-2 text-sm font-medium">
                 <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-success" aria-hidden="true" />
                 <span className="break-words">
-                  {job.result.fileName}: {job.result.fileCount} files, {job.result.pageCount} pages,{" "}
-                  {formatBytes(job.result.blob.size)}
+                  {tool.result(
+                    job.result.fileName,
+                    job.result.fileCount,
+                    job.result.pageCount,
+                    formatBytes(job.result.blob.size),
+                  )}
                 </span>
               </p>
               <div className="flex gap-2">
@@ -193,24 +202,22 @@ export function PdfMergeWorkbench() {
                   onClick={() => downloadBlob(job.result!.blob, job.result!.fileName)}
                 >
                   <Download className="size-4" aria-hidden="true" />
-                  Download
+                  {tool.download}
                 </Button>
                 <Button
                   variant="secondary"
-                  aria-label="Preview the merged PDF"
+                  aria-label={tool.previewAria}
                   onClick={() => setPreviewing(true)}
                 >
                   <Eye className="size-4" aria-hidden="true" />
-                  Preview
+                  {tool.preview}
                 </Button>
               </div>
             </div>
           ) : null}
 
           <p className="text-xs text-muted-foreground">
-            Pages are copied as they are: text stays selectable and page sizes
-            do not change. Bookmarks, form fields and links to other pages of
-            the same file are not carried over.
+            {tool.note}
           </p>
         </div>
       </Card>

@@ -16,8 +16,10 @@ import {
 } from "@/config/preferences";
 import { SITE } from "@/config/site";
 import { useHistory } from "@/hooks/use-history";
+import { useLanguage } from "@/hooks/use-language";
 import { usePreferences } from "@/hooks/use-preferences";
 import { useTheme } from "@/hooks/use-theme";
+import { LANGUAGES, localizeOptions } from "@/i18n";
 
 function Section({
   title,
@@ -41,139 +43,147 @@ function Section({
 
 export function SettingsView() {
   const { theme, setTheme } = useTheme();
+  const { language, setLanguage, t } = useLanguage();
   const { preferences, update, reset } = usePreferences();
   const { records, clear: clearHistory } = useHistory();
   const { image, pdf } = preferences;
+  const s = t.settings;
+
+  // Label pilihan mengikuti bahasa aktif.
+  const languageOptions = LANGUAGES.map((code) => ({
+    value: code,
+    label: t.language[code],
+  }));
 
   return (
     <div className="max-w-2xl space-y-6">
-      <Section title="Appearance">
-        <SegmentedControl
-          label="Theme"
-          value={theme}
-          options={THEME_OPTIONS}
-          onChange={setTheme}
-        />
+      <Section title={s.appearance.title}>
+        <div className="space-y-2">
+          <p className="text-sm font-medium">{s.appearance.theme}</p>
+          <SegmentedControl
+            label={s.appearance.theme}
+            value={theme}
+            options={localizeOptions(THEME_OPTIONS, t.options.theme)}
+            onChange={setTheme}
+          />
+        </div>
+        <div className="space-y-2">
+          <p className="text-sm font-medium">{s.appearance.language}</p>
+          <SegmentedControl
+            label={s.appearance.language}
+            value={language}
+            options={languageOptions}
+            onChange={setLanguage}
+          />
+        </div>
       </Section>
 
-      <Section
-        title="Image preferences"
-        description="Starting values for the Image Compressor page. You can still change them there for each batch."
-      >
+      <Section title={s.image.title} description={s.image.description}>
         <SliderField
-          label="Default quality"
+          label={s.image.quality}
           value={image.quality}
           onChange={(quality) => update({ image: { ...image, quality } })}
         />
         <SelectField
-          label="Default output format"
+          label={s.image.outputFormat}
           value={image.outputFormat}
-          options={IMAGE_FORMAT_OPTIONS}
+          options={localizeOptions(IMAGE_FORMAT_OPTIONS, t.options.imageFormat)}
           onChange={(outputFormat) => update({ image: { ...image, outputFormat } })}
         />
         <SelectField
-          label="Default resize"
+          label={s.image.resize}
           value={image.resize}
-          options={IMAGE_RESIZE_OPTIONS}
+          options={localizeOptions(IMAGE_RESIZE_OPTIONS, t.options.imageResize)}
           onChange={(resize) => update({ image: { ...image, resize } })}
         />
       </Section>
 
-      <Section
-        title="PDF preferences"
-        description="Starting values for the PDF Compressor page. You can still change them there for each batch."
-      >
+      <Section title={s.pdf.title} description={s.pdf.description}>
         <div className="space-y-2">
-          <p className="text-sm font-medium">Default compression mode</p>
+          <p className="text-sm font-medium">{s.pdf.mode}</p>
           <SegmentedControl
-            label="Default compression mode"
+            label={s.pdf.mode}
             value={pdf.mode}
-            options={PDF_MODE_OPTIONS}
+            options={localizeOptions(PDF_MODE_OPTIONS, t.options.pdfMode)}
             onChange={(mode) => update({ pdf: { ...pdf, mode } })}
           />
         </div>
         <div className="space-y-2">
-          <p className="text-sm font-medium">Default compression level</p>
+          <p className="text-sm font-medium">{s.pdf.level}</p>
           <SegmentedControl
-            label="Default compression level"
+            label={s.pdf.level}
             value={pdf.level}
-            options={PDF_LEVEL_OPTIONS}
+            options={localizeOptions(PDF_LEVEL_OPTIONS, t.options.pdfLevel)}
             onChange={(level) => update({ pdf: { ...pdf, level } })}
           />
         </div>
         <SelectField
-          label="Default resolution for Visual compression"
+          label={s.pdf.visualDpi}
           value={pdf.visualDpi}
-          options={PDF_DPI_OPTIONS}
+          options={localizeOptions(PDF_DPI_OPTIONS, t.options.pdfDpi)}
           onChange={(visualDpi) => update({ pdf: { ...pdf, visualDpi } })}
         />
       </Section>
 
-      <Section title="Storage" description="Everything below is stored only in this browser.">
+      <Section title={s.storage.title} description={s.storage.description}>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <p className="text-sm font-medium">Processing history</p>
+            <p className="text-sm font-medium">{s.storage.history}</p>
             <p className="text-sm text-muted-foreground">
-              {records.length} record{records.length === 1 ? "" : "s"}
+              {s.storage.records(records.length)}
             </p>
           </div>
           <ConfirmButton
-            label="Clear history"
-            confirmLabel="Yes, clear history"
+            label={s.storage.clearHistory}
+            confirmLabel={s.storage.confirmClearHistory}
             onConfirm={clearHistory}
             disabled={records.length === 0}
           />
         </div>
         <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-5">
           <div>
-            <p className="text-sm font-medium">Preferences</p>
-            <p className="text-sm text-muted-foreground">Reset every setting to its default.</p>
+            <p className="text-sm font-medium">{s.storage.preferences}</p>
+            <p className="text-sm text-muted-foreground">{s.storage.preferencesHint}</p>
           </div>
           <ConfirmButton
-            label="Clear preferences"
-            confirmLabel="Yes, reset preferences"
+            label={s.storage.clearPreferences}
+            confirmLabel={s.storage.confirmClearPreferences}
             onConfirm={reset}
           />
         </div>
       </Section>
 
-      <Section title="Privacy">
+      <Section title={s.privacy.title}>
         <div className="space-y-3 text-sm text-muted-foreground">
           <p>
-            <span className="font-medium text-foreground">Local processing.</span>{" "}
-            Privy runs in your browser. It has no server that receives your
-            files, and it has no accounts or analytics.
+            <span className="font-medium text-foreground">{s.privacy.localLabel}</span>{" "}
+            {s.privacy.local}
           </p>
           <p>
-            <span className="font-medium text-foreground">Temporary memory.</span>{" "}
-            Selected files stay in your browser&apos;s memory and are released when you
-            remove them or close the tab. Image previews use temporary local
-            links that are revoked when the file is removed.
+            <span className="font-medium text-foreground">{s.privacy.memoryLabel}</span>{" "}
+            {s.privacy.memory}
           </p>
           <p>
-            <span className="font-medium text-foreground">What is stored.</span>{" "}
-            Only your settings and a history of file names, formats, sizes and
-            dates. File contents and previews are never stored.
+            <span className="font-medium text-foreground">{s.privacy.storedLabel}</span>{" "}
+            {s.privacy.stored}
           </p>
           <p>
-            <span className="font-medium text-foreground">Current status.</span>{" "}
-            Image and PDF compression run in your browser, in background
-            workers. The PDF Merger is added in a later phase and will follow
-            the same rules.
+            <span className="font-medium text-foreground">{s.privacy.statusLabel}</span>{" "}
+            {s.privacy.status}
           </p>
         </div>
       </Section>
 
-      <Section title="About Privy">
+      <Section title={s.about.title}>
         <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm">
-          <dt className="text-muted-foreground">Name</dt>
+          <dt className="text-muted-foreground">{s.about.name}</dt>
           <dd>{SITE.name}</dd>
-          <dt className="text-muted-foreground">Tagline</dt>
-          <dd>{SITE.tagline}</dd>
-          <dt className="text-muted-foreground">Version</dt>
-          <dd>{SITE.version} · {SITE.phase}</dd>
-          <dt className="text-muted-foreground">Built with</dt>
-          <dd>Next.js, React, TypeScript, Tailwind CSS</dd>
+          <dt className="text-muted-foreground">{s.about.tagline}</dt>
+          <dd>{s.about.taglineValue}</dd>
+          <dt className="text-muted-foreground">{s.about.version}</dt>
+          <dd>{SITE.version}</dd>
+          <dt className="text-muted-foreground">{s.about.builtWith}</dt>
+          <dd>{s.about.builtWithValue}</dd>
         </dl>
       </Section>
     </div>

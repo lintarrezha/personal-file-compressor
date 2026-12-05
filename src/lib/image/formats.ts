@@ -1,5 +1,6 @@
 import { getExtension } from "@/lib/file/formatter";
 import type { ImageOutputFormat } from "@/types/image";
+import { msg } from "@/i18n/message";
 
 export type SourceFormat = "jpeg" | "png" | "webp" | "avif";
 // Formats a browser canvas can save. AVIF is read-only for most browsers.
@@ -33,7 +34,7 @@ export function resolveOutputFormat(
   if (source === "avif") {
     return {
       format: "webp",
-      note: "Browsers cannot save AVIF files, so this image was saved as WEBP.",
+      note: msg("avifSavedAsWebp"),
     };
   }
   return { format: source, note: null };

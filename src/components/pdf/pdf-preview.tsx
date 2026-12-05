@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { useLanguage } from "@/hooks/use-language";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { openPdf } from "@/lib/pdf/pdfjs";
 
@@ -30,6 +31,8 @@ export function PdfPreview({
   compressed?: PreviewSource | null;
   onClose: () => void;
 }) {
+  const { t } = useLanguage();
+  const text = t.pdfPreview;
   const [source, setSource] = useState<Source>("original");
   const [page, setPage] = useState(1);
   const [state, setState] = useState<RenderState>(null);
@@ -68,7 +71,7 @@ export function PdfPreview({
         }).promise;
         if (!cancelled) setState({ key });
       } catch {
-        if (!cancelled) setState({ key, error: "This page could not be shown." });
+        if (!cancelled) setState({ key, error: "failed" });
       }
     }
     void draw();
@@ -84,16 +87,16 @@ export function PdfPreview({
   return (
     <Card className="p-4">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-        <h2 className="min-w-0 truncate text-sm font-semibold">Preview: {title}</h2>
+        <h2 className="min-w-0 truncate text-sm font-semibold">{text.title(title)}</h2>
         <div className="flex items-center gap-2">
           {compressed ? (
             <div className="w-56">
               <SegmentedControl<Source>
-                label="Version"
+                label={text.version}
                 value={source}
                 options={[
-                  { value: "original", label: "Original" },
-                  { value: "compressed", label: "Compressed" },
+                  { value: "original", label: text.original },
+                  { value: "compressed", label: text.compressed },
                 ]}
                 onChange={(next) => {
                   setSource(next);
@@ -102,7 +105,7 @@ export function PdfPreview({
               />
             </div>
           ) : null}
-          <Button variant="ghost" size="icon" aria-label="Close preview" onClick={onClose}>
+          <Button variant="ghost" size="icon" aria-label={text.close} onClick={onClose}>
             <X className="size-4" aria-hidden="true" />
           </Button>
         </div>
@@ -113,13 +116,13 @@ export function PdfPreview({
         <canvas
           key={key}
           ref={canvasRef}
-          aria-label={`Page ${page} of ${pageCount}`}
+          aria-label={text.canvasAria(page, pageCount)}
           className="mx-auto h-auto max-w-full bg-white"
           style={{ opacity: loading ? 0.4 : 1 }}
         />
         {state?.error && state.key === key ? (
           <p className="absolute inset-0 grid place-items-center text-sm text-error">
-            {state.error}
+            {text.pageError}
           </p>
         ) : null}
       </div>
@@ -128,19 +131,19 @@ export function PdfPreview({
         <Button
           variant="secondary"
           size="icon"
-          aria-label="Previous page"
+          aria-label={text.previous}
           disabled={page <= 1}
           onClick={() => setPage((current) => Math.max(1, current - 1))}
         >
           <ChevronLeft className="size-4" aria-hidden="true" />
         </Button>
         <p className="text-sm tabular-nums text-muted-foreground" role="status">
-          Page {page} of {pageCount}
+          {text.pageOf(page, pageCount)}
         </p>
         <Button
           variant="secondary"
           size="icon"
-          aria-label="Next page"
+          aria-label={text.next}
           disabled={page >= pageCount}
           onClick={() => setPage((current) => Math.min(pageCount, current + 1))}
         >

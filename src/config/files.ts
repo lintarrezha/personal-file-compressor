@@ -36,6 +36,10 @@ export const WORKSPACE_KIND: Record<Workspace, FileKind> = {
 // Safety limit so one page cannot hold an unlimited number of files in memory.
 export const MAX_FILES_PER_WORKSPACE = 50;
 
+// ZIP dibuat di memori browser. Di atas total ini, ZIP dinonaktifkan dan
+// pengguna memakai "Unduh semua" (satu per satu).
+export const MAX_ZIP_TOTAL_BYTES = 500 * 1024 * 1024;
+
 // Value for the <input accept="..."> attribute.
 export function getAcceptString(kind: FileKind): string {
   const rules = FILE_RULES[kind];

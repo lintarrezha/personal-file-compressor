@@ -24,6 +24,7 @@ import { addHistoryRecord } from "@/lib/storage/history";
 import { makeId } from "@/lib/utils/id";
 import type { FileItem } from "@/types/file";
 import type { ImageSettings } from "@/types/image";
+import { msg } from "@/i18n/message";
 
 // ---------- batch state (read by the page through useSyncExternalStore) ----------
 
@@ -87,7 +88,7 @@ function createWorkerRunner(): Runner {
     if (!pending) return;
     const current = pending;
     pending = null;
-    current.reject(new Error("The compression worker stopped unexpectedly."));
+    current.reject(new Error(msg("workerStopped")));
   };
 
   return {
@@ -121,7 +122,7 @@ function createMainThreadRunner(): Runner {
         return await compressImage(file, options);
       } catch (error) {
         if (error instanceof CompressionError) throw error;
-        throw new Error("Compression failed unexpectedly.");
+        throw new Error(msg("compressionFailed"));
       }
     },
     abort() {
@@ -181,20 +182,20 @@ function buildNote(
   if (formatNote) notes.push(formatNote);
   if (pngIgnoresTarget) {
     notes.push(
-      "The target size was not used because PNG is saved losslessly. Choose JPG or WEBP output to use a target.",
+      msg("targetIgnoredPng"),
     );
   }
   if (result.shrunkForTarget) {
-    notes.push("The dimensions were reduced to reach the target size.");
+    notes.push(msg("dimensionsReduced"));
   }
   if (result.targetMet === false) {
     notes.push(
       settings.shrinkForTarget
-        ? "Try a larger target size."
-        : "Turn on “Reduce dimensions if needed” or choose a larger target size.",
+        ? msg("tryLargerTarget")
+        : msg("enableShrinkOrLargerTarget"),
     );
   }
-  return notes.length > 0 ? notes.join(" ") : null;
+  return notes.length > 0 ? notes.join("\n") : null;
 }
 
 // ---------- the batch itself ----------
@@ -249,6 +250,7 @@ export async function startImageJob(
         });
         addHistoryRecord({
           id: makeId(),
+          tool: "image",
           fileName: item.name,
           format: formatLabel(format),
           originalSize: item.originalSize,
@@ -263,10 +265,11 @@ export async function startImageJob(
           fileStore.updateItem("image", item.id, {
             status: "failed",
             error:
-              error instanceof Error ? error.message : "Compression failed.",
+              error instanceof Error ? error.message : msg("compressionFailed"),
           });
           addHistoryRecord({
             id: makeId(),
+            tool: "image",
             fileName: item.name,
             format: formatLabel(format),
             originalSize: item.originalSize,

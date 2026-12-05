@@ -7,10 +7,7 @@ export const metadata: Metadata = { title: "PDF Merger" };
 export default function PdfMergePage() {
   return (
     <>
-      <PageHeader
-        title="PDF Merger"
-        description="Combine several PDF files into one document."
-      />
+      <PageHeader page="pdfMerge" />
       <PdfMergeWorkbench />
     </>
   );

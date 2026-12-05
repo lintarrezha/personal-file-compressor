@@ -51,10 +51,18 @@ export type RejectionCode =
   | "duplicate"
   | "limit-reached";
 
+// Data that the screen needs to write the rejection reason in the chosen language.
+export interface RejectionParams {
+  formats?: string[]; // for example ["JPG", "PNG"]
+  limit?: string; // a size such as "50.0 MB", or a number of files
+  ext?: string; // for example "PDF"
+}
+
 export interface RejectedFile {
   name: string;
   code: RejectionCode;
-  message: string;
+  message: string; // English text. The screen uses code + params instead.
+  params?: RejectionParams;
 }
 
 export interface AddFilesResult {

@@ -7,10 +7,7 @@ export const metadata: Metadata = { title: "History" };
 export default function HistoryPage() {
   return (
     <>
-      <PageHeader
-        title="History"
-        description="Files you processed on this device."
-      />
+      <PageHeader page="history" />
       <HistoryView />
     </>
   );

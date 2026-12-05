@@ -2,6 +2,7 @@
 // All PDF.js support files are served from /pdfjs by Privy itself.
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import { PDFJS_BASE } from "@/config/pdf";
+import { msg } from "@/i18n/message";
 
 type PdfjsModule = typeof import("pdfjs-dist");
 
@@ -41,12 +42,10 @@ export class PdfOpenError extends Error {
 
 export const PDF_ERROR_MESSAGES: Record<PdfOpenErrorCode, string> = {
   password:
-    "This PDF is password-protected. Remove the password in your PDF app first, then add it again.",
-  invalid:
-    "This PDF could not be read. The file may be damaged or not a real PDF.",
-  engine:
-    "Privy’s PDF engine could not start, so this file was not checked. Reload the page. If it keeps happening, run “npm run check:deps” and restart the app.",
-  failed: "This PDF could not be opened.",
+    msg("pdfPassword"),
+  invalid: msg("pdfInvalid"),
+  engine: msg("pdfEngine"),
+  failed: msg("pdfFailedOpen"),
 };
 
 export interface OpenedPdf {

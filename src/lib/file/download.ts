@@ -1,7 +1,19 @@
 import { DOWNLOAD_GAP_MS } from "@/config/image";
 
+// Screens can listen for downloads (for example to know that results were saved).
+// Every download in the app goes through downloadBlob, so one place is enough.
+const downloadListeners = new Set<() => void>();
+
+export function onDownload(listener: () => void): () => void {
+  downloadListeners.add(listener);
+  return () => {
+    downloadListeners.delete(listener);
+  };
+}
+
 // Saves a Blob as a file using a temporary link. The link is revoked afterwards.
 export function downloadBlob(blob: Blob, fileName: string): void {
+  downloadListeners.forEach((listener) => listener());
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;

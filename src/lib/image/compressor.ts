@@ -19,6 +19,7 @@ import {
 } from "@/config/image";
 import { MIME_TYPES, type OutputFormat } from "@/lib/image/formats";
 import { encodePng } from "@/lib/image/png";
+import { msg } from "@/i18n/message";
 
 export interface CompressOptions {
   format: OutputFormat;
@@ -53,7 +54,7 @@ function createSurface(width: number, height: number): Surface {
   if (typeof OffscreenCanvas !== "undefined") {
     const canvas = new OffscreenCanvas(width, height);
     const ctx = canvas.getContext("2d");
-    if (!ctx) throw new CompressionError("This browser cannot create a canvas.");
+    if (!ctx) throw new CompressionError(msg("noCanvas"));
     return {
       ctx,
       encode: (type, quality) => canvas.convertToBlob({ type, quality }),
@@ -64,7 +65,7 @@ function createSurface(width: number, height: number): Surface {
   canvas.width = width;
   canvas.height = height;
   const ctx = canvas.getContext("2d");
-  if (!ctx) throw new CompressionError("This browser cannot create a canvas.");
+  if (!ctx) throw new CompressionError(msg("noCanvas"));
   return {
     ctx,
     encode: (type, quality) =>
@@ -111,7 +112,7 @@ async function encodeAs(
   );
   if (blob.type !== mimeType) {
     throw new CompressionError(
-      `This browser cannot save ${format.toUpperCase()} files. Choose another output format.`,
+      msg("cannotSaveFormat", format.toUpperCase()),
     );
   }
   return blob;
@@ -179,7 +180,7 @@ export async function compressImage(
     bitmap = await createImageBitmap(file);
   } catch {
     throw new CompressionError(
-      "This image could not be decoded. The file may be damaged, or this browser may not support the format.",
+      msg("imageDecodeFailed"),
     );
   }
 
@@ -210,7 +211,7 @@ export async function compressImage(
       hasTransparentPixels(first.surface.ctx, first.width, first.height)
     ) {
       throw new CompressionError(
-        "This image has transparent areas, and JPG cannot keep transparency. Choose PNG or WEBP instead.",
+        msg("transparentJpeg"),
       );
     }
 

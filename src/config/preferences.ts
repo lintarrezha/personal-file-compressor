@@ -3,6 +3,7 @@ import type { Preferences } from "@/types/settings";
 // Default values. Used on first launch and when preferences are cleared.
 export const DEFAULT_PREFERENCES: Preferences = {
   theme: "light",
+  language: "id", // Bahasa Indonesia dipakai saat pertama kali dibuka
   image: { quality: 80, outputFormat: "original", resize: "original" },
   pdf: { mode: "preserve", level: "medium", visualDpi: "150" },
 };

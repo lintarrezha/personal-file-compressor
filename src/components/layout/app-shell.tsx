@@ -6,11 +6,13 @@ import { Brand } from "@/components/common/brand";
 import { MobileDrawer } from "@/components/navigation/mobile-drawer";
 import { SidebarNav } from "@/components/navigation/sidebar-nav";
 import { Button } from "@/components/ui/button";
+import { useLanguage } from "@/hooks/use-language";
 
 export function AppShell({ children }: { children: ReactNode }) {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const closeDrawer = useCallback(() => setDrawerOpen(false), []);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
+  const { t } = useLanguage();
 
   return (
     <div className="min-h-dvh">
@@ -26,7 +28,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             ref={menuButtonRef}
             variant="ghost"
             size="icon"
-            aria-label="Open menu"
+            aria-label={t.nav.openMenu}
             aria-expanded={drawerOpen}
             aria-controls="mobile-drawer"
             onClick={() => setDrawerOpen(true)}

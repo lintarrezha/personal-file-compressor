@@ -2,6 +2,7 @@
 // responsive. It only talks to the page that created it: no network access.
 import { CompressionError, compressImage } from "@/lib/image/compressor";
 import type { WorkerRequest, WorkerResponse } from "@/lib/image/types";
+import { msg } from "@/i18n/message";
 
 const scope = self as unknown as {
   onmessage: ((event: MessageEvent<WorkerRequest>) => void) | null;
@@ -18,7 +19,7 @@ scope.onmessage = async (event) => {
     const message =
       error instanceof CompressionError
         ? error.message
-        : "Compression failed unexpectedly.";
+        : msg("compressionFailed");
     scope.postMessage({ id, ok: false, message });
   }
 };

@@ -2,6 +2,7 @@
 // PDF.js draws the pages (in a background worker when the browser allows it).
 import { MAX_VISUAL_PAGES, MAX_VISUAL_PIXELS } from "@/config/pdf";
 import { openPdf } from "@/lib/pdf/pdfjs";
+import { msg } from "@/i18n/message";
 
 export class RenderCancelledError extends Error {}
 // An error with a message that is safe to show to the user.
@@ -29,7 +30,7 @@ export async function renderPagesToJpeg(
     const total = pdf.numPages;
     if (total > MAX_VISUAL_PAGES) {
       throw new RenderLimitError(
-        `Visual compression supports up to ${MAX_VISUAL_PAGES} pages per file. This PDF has ${total}.`,
+        msg("visualPageLimit", MAX_VISUAL_PAGES, total),
       );
     }
 

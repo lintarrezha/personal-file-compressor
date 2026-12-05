@@ -6,5 +6,4 @@ export const SITE = {
   description:
     "Compress images and PDFs, and merge PDFs, privately in your browser.",
   version: "0.1.0",
-  phase: "Phase 1 (Foundation & UI)",
 } as const;

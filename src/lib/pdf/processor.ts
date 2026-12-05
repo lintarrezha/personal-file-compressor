@@ -19,6 +19,7 @@ import { addHistoryRecord } from "@/lib/storage/history";
 import { makeId } from "@/lib/utils/id";
 import type { FileItem } from "@/types/file";
 import type { PdfSettings } from "@/types/pdf";
+import { msg } from "@/i18n/message";
 
 // ---------- batch state (read by the page through useSyncExternalStore) ----------
 
@@ -124,7 +125,7 @@ function createWorkerBackend(): Backend {
     if (!pending) return;
     const current = pending;
     pending = null;
-    current.reject(new PdfJobError("The PDF worker stopped unexpectedly."));
+    current.reject(new PdfJobError(msg("pdfWorkerStopped")));
   };
 
   function call(
@@ -241,24 +242,24 @@ function describePreserve(
   const notes: string[] = [];
   if (stats.imagesFound > 0) {
     notes.push(
-      `Recompressed ${stats.imagesRecompressed} of ${stats.imagesFound} JPEG pictures.`,
+      msg("pdfRecompressed", stats.imagesRecompressed, stats.imagesFound),
     );
   }
   if (stats.imagesSkipped > 0) {
     notes.push(
-      `${stats.imagesSkipped} other picture${stats.imagesSkipped === 1 ? " uses" : "s use"} a format that Preserve content leaves unchanged.`,
+      msg("pdfOtherPictures", stats.imagesSkipped),
     );
   }
   if (stats.unusedObjectsRemoved > 0) {
-    notes.push(`Removed ${stats.unusedObjectsRemoved} unused objects.`);
+    notes.push(msg("pdfUnusedRemoved", stats.unusedObjectsRemoved));
   }
-  if (removedMetadata) notes.push("Document metadata was removed.");
+  if (removedMetadata) notes.push(msg("pdfMetadataRemoved"));
   if (stats.imagesFound === 0 && outputSize >= originalSize) {
     notes.push(
-      "There were no JPEG pictures to recompress, so little can be saved here. Visual compression can make it smaller, but it turns pages into pictures.",
+      msg("pdfNoJpeg"),
     );
   }
-  return notes.join(" ");
+  return notes.join("\n");
 }
 
 // ---------- the batch itself ----------
@@ -272,10 +273,10 @@ export async function startPdfJob(
 ): Promise<void> {
   // Prevent duplicate requests while a batch is already running.
   if (jobState.running) return;
-  // Files that could not be read (password, damaged) are not processed.
-  const items = allItems.filter(
-    (item) => item.error === null && item.pageCount !== null,
-  );
+  // Files that could not be read (password, damaged) are not processed. They
+  // never got a page count. A file that failed while compressing keeps its page
+  // count, so it can be tried again.
+  const items = allItems.filter((item) => item.pageCount !== null);
   if (items.length === 0) return;
 
   cancelRequested = false;
@@ -303,7 +304,7 @@ export async function startPdfJob(
       }
 
       fileStore.updateItem("pdf-compress", item.id, { status: "processing" });
-      update("Starting…", 0);
+      update(msg("progressStarting"), 0);
 
       try {
         let result: BackendResult;
@@ -321,8 +322,8 @@ export async function startPdfJob(
             (done, total) =>
               update(
                 total > 0
-                  ? `Optimizing picture ${Math.min(done + 1, total)} of ${total}`
-                  : "Optimizing…",
+                  ? msg("progressOptimizingPicture", Math.min(done + 1, total), total)
+                  : msg("progressOptimizing"),
                 total > 0 ? done / total : 0.5,
               ),
           );
@@ -343,22 +344,21 @@ export async function startPdfJob(
             { dpi: Number(settings.visualDpi), quality: level.quality },
             (done, total) =>
               update(
-                `Rendering page ${Math.min(done + 1, total)} of ${total}`,
+                msg("progressRendering", Math.min(done + 1, total), total),
                 (done / total) * 0.9,
               ),
             () => cancelRequested,
           );
           result = await backend.assemble(pages, (done, total) =>
-            update("Building the new PDF…", 0.9 + (done / total) * 0.1),
+            update(msg("progressBuilding"), 0.9 + (done / total) * 0.1),
           );
-          note =
-            "Pages were converted to pictures. Selectable text, links and forms are no longer available.";
+          note = msg("pdfPagesToPictures");
         }
 
         // Safety check: the new file must have every page of the original.
         if (result.pageCount !== item.pageCount) {
           throw new PdfJobError(
-            "The result did not pass the page-count check, so it was discarded.",
+            msg("resultPageCheck"),
           );
         }
 
@@ -375,6 +375,7 @@ export async function startPdfJob(
         });
         addHistoryRecord({
           id: makeId(),
+          tool: "pdf-compress",
           fileName: item.name,
           format: "PDF",
           originalSize: item.originalSize,
@@ -393,13 +394,14 @@ export async function startPdfJob(
           const message =
             error instanceof PdfJobError || error instanceof RenderLimitError
               ? error.message
-              : "This PDF could not be compressed. It may use features that are not supported.";
+              : msg("pdfCompressFailed");
           fileStore.updateItem("pdf-compress", item.id, {
             status: "failed",
             error: message,
           });
           addHistoryRecord({
             id: makeId(),
+            tool: "pdf-compress",
             fileName: item.name,
             format: "PDF",
             originalSize: item.originalSize,

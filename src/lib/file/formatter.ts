@@ -1,4 +1,5 @@
 // Small helpers that turn raw numbers and dates into readable text.
+import type { Language } from "@/types/settings";
 
 export function formatBytes(bytes: number): string {
   if (!Number.isFinite(bytes) || bytes <= 0) return "0 B";
@@ -30,10 +31,16 @@ export function formatReduction(
   return percent === null ? null : `${percent}%`;
 }
 
-export function formatDateTime(isoDate: string): string {
+// The date follows the interface language. Callers that already have the
+// dictionary pass its "unknown date" text.
+export function formatDateTime(
+  isoDate: string,
+  language: Language = "en",
+  unknownLabel = "Unknown date",
+): string {
   const date = new Date(isoDate);
-  if (Number.isNaN(date.getTime())) return "Unknown date";
-  return new Intl.DateTimeFormat("en", {
+  if (Number.isNaN(date.getTime())) return unknownLabel;
+  return new Intl.DateTimeFormat(language === "id" ? "id-ID" : "en", {
     dateStyle: "medium",
     timeStyle: "short",
   }).format(date);

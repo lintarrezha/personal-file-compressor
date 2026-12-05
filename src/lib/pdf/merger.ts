@@ -9,6 +9,7 @@
 
 import { EncryptedPDFError, PDFDocument } from "@cantoo/pdf-lib";
 import { PdfEngineError } from "@/lib/pdf/compressor";
+import { msg } from "@/i18n/message";
 
 let target: PDFDocument | null = null;
 
@@ -19,7 +20,7 @@ export async function startMerge(): Promise<void> {
 // Adds every page of one PDF at the end. Returns how many pages were added.
 export async function addToMerge(bytes: Uint8Array): Promise<number> {
   if (!target) {
-    throw new PdfEngineError("invalid", "The merge was not started.");
+    throw new PdfEngineError("invalid", msg("mergeNotStarted"));
   }
 
   let source: PDFDocument;
@@ -32,12 +33,12 @@ export async function addToMerge(bytes: Uint8Array): Promise<number> {
     if (error instanceof EncryptedPDFError) {
       throw new PdfEngineError(
         "password",
-        "This PDF is password-protected. Remove the password in your PDF app first.",
+        msg("pdfPassword"),
       );
     }
     throw new PdfEngineError(
       "invalid",
-      "This PDF could not be combined safely. It may use features that are not supported.",
+      msg("pdfCannotCombine"),
     );
   }
 
@@ -50,7 +51,7 @@ export async function finishMerge(): Promise<{ bytes: Uint8Array; pageCount: num
   const document = target;
   target = null; // release the merged document after saving
   if (!document) {
-    throw new PdfEngineError("invalid", "The merge was not started.");
+    throw new PdfEngineError("invalid", msg("mergeNotStarted"));
   }
   const bytes = await document.save({ useObjectStreams: true });
   return { bytes, pageCount: document.getPageCount() };

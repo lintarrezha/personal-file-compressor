@@ -7,11 +7,14 @@ import { Card } from "@/components/ui/card";
 import { Dropzone } from "@/components/upload/dropzone";
 import { RejectedNotice } from "@/components/upload/rejected-notice";
 import { ACCEPT_ALL } from "@/config/files";
+import { useLanguage } from "@/hooks/use-language";
 import { routeFiles, type RouteFilesResult } from "@/lib/file/file-store";
 
 // The drop area on the Overview page. It sorts files by type and tells the
 // user where they ended up. It never navigates by itself.
 export function QuickDrop() {
+  const { t } = useLanguage();
+  const q = t.overview.quickDrop;
   const [result, setResult] = useState<RouteFilesResult | null>(null);
 
   async function handleFiles(files: File[]) {
@@ -19,11 +22,11 @@ export function QuickDrop() {
   }
 
   return (
-    <section aria-label="Add files" className="space-y-4">
+    <section aria-label={q.label} className="space-y-4">
       <Dropzone
-        title="Drop your files here"
-        hint="or browse your device"
-        formats="Images (JPG, PNG, WEBP, AVIF) and PDF files"
+        title={q.title}
+        hint={q.hint}
+        formats={q.formats}
         accept={ACCEPT_ALL}
         onFiles={(files) => void handleFiles(files)}
       />
@@ -31,22 +34,16 @@ export function QuickDrop() {
       {result && (result.imageCount > 0 || result.pdfCount > 0) ? (
         <Card className="flex flex-wrap items-center gap-3 p-4" role="status">
           <p className="mr-auto text-sm">
-            {[
-              result.imageCount > 0 ? `${result.imageCount} image(s)` : null,
-              result.pdfCount > 0 ? `${result.pdfCount} PDF(s)` : null,
-            ]
-              .filter(Boolean)
-              .join(" and ")}{" "}
-            added.
+            {q.added(result.imageCount, result.pdfCount)}
           </p>
           {result.imageCount > 0 ? (
             <Link href="/image" className={buttonStyles("secondary", "sm")}>
-              Open Image Compressor
+              {q.openImage}
             </Link>
           ) : null}
           {result.pdfCount > 0 ? (
             <Link href="/pdf/compress" className={buttonStyles("secondary", "sm")}>
-              Open PDF Compressor
+              {q.openPdf}
             </Link>
           ) : null}
         </Card>

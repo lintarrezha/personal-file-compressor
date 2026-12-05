@@ -24,6 +24,7 @@ import type {
   RejectedFile,
   Workspace,
 } from "@/types/file";
+import { msg } from "@/i18n/message";
 
 export const EMPTY_ITEMS: readonly FileItem[] = [];
 
@@ -102,7 +103,7 @@ async function loadImageDetails(
     patchItem(workspace, item.id, {
       status: "failed",
       error:
-        "This image could not be read. The file may be damaged, or this browser may not support the format.",
+        msg("imageUnreadable"),
     });
   }
 }
@@ -170,6 +171,7 @@ export const fileStore = {
           name: file.name,
           code: result.code,
           message: result.message,
+          params: result.params,
         });
     });
 
@@ -194,6 +196,7 @@ export const fileStore = {
           name: file.name,
           code: "limit-reached",
           message: `You can add up to ${MAX_FILES_PER_WORKSPACE} files at a time.`,
+          params: { limit: String(MAX_FILES_PER_WORKSPACE) },
         });
         continue;
       }
@@ -297,6 +300,9 @@ export const fileStore = {
 
 // Used by the Overview drop zone: sends images to the Image workspace and
 // PDFs to the PDF Compressor workspace.
+// Formats shown when the Overview drop zone rejects a file.
+const ROUTE_FORMATS = ["JPG", "PNG", "WEBP", "AVIF", "PDF"];
+
 export interface RouteFilesResult {
   imageCount: number;
   pdfCount: number;
@@ -317,6 +323,7 @@ export async function routeFiles(files: File[]): Promise<RouteFilesResult> {
         name: file.name,
         code: "unsupported-type",
         message: "Unsupported file type. Use JPG, PNG, WEBP, AVIF or PDF.",
+        params: { formats: ROUTE_FORMATS },
       });
   }
 

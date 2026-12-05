@@ -5,18 +5,11 @@ import { ArrowDown, ArrowUp, FileText, GripVertical, Loader2, Trash2 } from "luc
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { useLanguage } from "@/hooks/use-language";
+import { translateMessage } from "@/i18n/message";
 import { formatBytes, getExtension } from "@/lib/file/formatter";
 import { cn } from "@/lib/utils/cn";
 import type { FileItem, ProcessingStatus } from "@/types/file";
-
-const STATUS_LABEL: Record<ProcessingStatus, string> = {
-  idle: "Added",
-  queued: "Queued",
-  processing: "Processing",
-  completed: "Completed",
-  failed: "Failed",
-  cancelled: "Cancelled",
-};
 
 function statusTone(status: ProcessingStatus) {
   if (status === "completed") return "success";
@@ -50,6 +43,7 @@ export function FileList({
   renderDetails,
   renderActions,
 }: FileListProps) {
+  const { t } = useLanguage();
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [overIndex, setOverIndex] = useState<number | null>(null);
   const canDrag = Boolean(onReorder) && !disabled;
@@ -60,10 +54,10 @@ export function FileList({
     <Card>
       <div className="flex items-center justify-between border-b px-4 py-3">
         <h2 className="text-sm font-semibold">
-          {items.length === 1 ? "1 file" : `${items.length} files`}
+          {t.upload.filesCount(items.length)}
         </h2>
         <Button variant="ghost" size="sm" onClick={onClear} disabled={disabled}>
-          Clear all
+          {t.upload.clearAll}
         </Button>
       </div>
 
@@ -128,40 +122,42 @@ export function FileList({
               </p>
               <dl className="mt-0.5 flex flex-wrap gap-x-4 gap-y-0.5 text-xs text-muted-foreground">
                 <div className="flex gap-1">
-                  <dt className="sr-only">Format</dt>
+                  <dt className="sr-only">{t.upload.format}</dt>
                   <dd>{item.kind === "pdf" ? "PDF" : getExtension(item.name).toUpperCase()}</dd>
                 </div>
                 <div className="flex gap-1">
-                  <dt className="sr-only">Size</dt>
+                  <dt className="sr-only">{t.upload.size}</dt>
                   <dd>{formatBytes(item.originalSize)}</dd>
                 </div>
                 {item.kind === "pdf" ? (
                   <div className="flex gap-1">
-                    <dt className="sr-only">Pages</dt>
+                    <dt className="sr-only">{t.upload.pages}</dt>
                     <dd>
                       {item.pageCount !== null
-                        ? `${item.pageCount} page${item.pageCount === 1 ? "" : "s"}`
+                        ? t.upload.pagesCount(item.pageCount)
                         : item.error
-                          ? "Pages unavailable"
-                          : "Reading details…"}
+                          ? t.upload.pagesUnavailable
+                          : t.upload.readingDetails}
                     </dd>
                   </div>
                 ) : null}
                 {item.kind === "image" ? (
                   <div className="flex gap-1">
-                    <dt className="sr-only">Dimensions</dt>
+                    <dt className="sr-only">{t.upload.dimensions}</dt>
                     <dd>
                       {item.width !== null && item.height !== null
                         ? `${item.width} × ${item.height} px`
                         : item.error
-                          ? "Dimensions unavailable"
-                          : "Reading details…"}
+                          ? t.upload.dimensionsUnavailable
+                          : t.upload.readingDetails}
                     </dd>
                   </div>
                 ) : null}
               </dl>
               {item.error ? (
-                <p className="mt-1 text-xs text-error">{item.error}</p>
+                <p className="mt-1 text-xs text-error">
+                  {translateMessage(item.error, t)}
+                </p>
               ) : null}
               {renderDetails?.(item)}
             </div>
@@ -170,7 +166,7 @@ export function FileList({
               {item.status === "processing" ? (
                 <Loader2 className="size-3 animate-spin" aria-hidden="true" />
               ) : null}
-              {STATUS_LABEL[item.status]}
+              {t.status[item.status]}
             </Badge>
 
             <div className="flex shrink-0 items-center">
@@ -180,7 +176,7 @@ export function FileList({
                   <Button
                     variant="ghost"
                     size="icon"
-                    aria-label={`Move ${item.name} up`}
+                    aria-label={t.upload.moveUp(item.name)}
                     disabled={disabled || index === 0}
                     onClick={() => onMove(item.id, -1)}
                   >
@@ -189,7 +185,7 @@ export function FileList({
                   <Button
                     variant="ghost"
                     size="icon"
-                    aria-label={`Move ${item.name} down`}
+                    aria-label={t.upload.moveDown(item.name)}
                     disabled={disabled || index === items.length - 1}
                     onClick={() => onMove(item.id, 1)}
                   >
@@ -200,7 +196,7 @@ export function FileList({
               <Button
                 variant="ghost"
                 size="icon"
-                aria-label={`Remove ${item.name}`}
+                aria-label={t.upload.remove(item.name)}
                 disabled={disabled}
                 onClick={() => onRemove(item.id)}
               >

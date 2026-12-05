@@ -30,6 +30,7 @@ function parsePreferences(raw: unknown): Preferences {
 
   return {
     theme: pick(raw.theme, ["light", "dark", "system"], d.theme),
+    language: pick(raw.language, ["id", "en"], d.language),
     image: {
       quality,
       outputFormat: pick(

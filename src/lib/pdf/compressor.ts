@@ -31,6 +31,7 @@ import {
   type PDFObject,
 } from "@cantoo/pdf-lib";
 import { MIN_IMAGE_BYTES, MIN_IMAGE_SAVING } from "@/config/pdf";
+import { msg } from "@/i18n/message";
 
 export type PdfEngineErrorCode = "password" | "invalid";
 
@@ -263,12 +264,12 @@ export async function optimizePdf(
     if (error instanceof EncryptedPDFError) {
       throw new PdfEngineError(
         "password",
-        "This PDF is password-protected. Remove the password in your PDF app first, then add it again.",
+        msg("pdfPassword"),
       );
     }
     throw new PdfEngineError(
       "invalid",
-      "Privy cannot safely optimize this PDF. Try Visual compression instead.",
+      msg("pdfCannotOptimize"),
     );
   }
 

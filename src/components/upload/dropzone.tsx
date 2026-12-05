@@ -2,6 +2,7 @@
 
 import { useRef, useState, type DragEvent, type KeyboardEvent } from "react";
 import { UploadCloud } from "lucide-react";
+import { useLanguage } from "@/hooks/use-language";
 import { cn } from "@/lib/utils/cn";
 
 interface DropzoneProps {
@@ -23,6 +24,7 @@ export function Dropzone({
   disabled = false,
   onFiles,
 }: DropzoneProps) {
+  const { t } = useLanguage();
   const inputRef = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
   // dragenter/dragleave also fire for child elements, so we count them.
@@ -97,7 +99,7 @@ export function Dropzone({
       <span className="mb-4 grid size-11 place-items-center rounded-full bg-surface text-muted-foreground">
         <UploadCloud className="size-5" aria-hidden="true" />
       </span>
-      <p className="text-base font-medium">{dragging ? "Release to add files" : title}</p>
+      <p className="text-base font-medium">{dragging ? t.upload.release : title}</p>
       <p className="mt-1 text-sm text-muted-foreground">{hint}</p>
       <p className="mt-4 text-xs text-muted-foreground">{formats}</p>
 

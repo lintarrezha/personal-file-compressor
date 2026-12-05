@@ -1,10 +1,10 @@
 import { FILE_RULES } from "@/config/files";
 import { formatBytes, getExtension } from "@/lib/file/formatter";
-import type { FileKind, RejectionCode } from "@/types/file";
+import type { FileKind, RejectionCode, RejectionParams } from "@/types/file";
 
 export type ValidationResult =
   | { ok: true }
-  | { ok: false; code: RejectionCode; message: string };
+  | { ok: false; code: RejectionCode; message: string; params?: RejectionParams };
 
 // Decide the kind of a file from its extension. Returns null if unsupported.
 export function detectKind(file: File): FileKind | null {
@@ -15,8 +15,12 @@ export function detectKind(file: File): FileKind | null {
   return null;
 }
 
-function fail(code: RejectionCode, message: string): ValidationResult {
-  return { ok: false, code, message };
+function fail(
+  code: RejectionCode,
+  message: string,
+  params?: RejectionParams,
+): ValidationResult {
+  return { ok: false, code, message, params };
 }
 
 // Text found at a given position of the file header.
@@ -53,15 +57,16 @@ export async function validateFile(
 ): Promise<ValidationResult> {
   const rules = FILE_RULES[kind];
   const ext = getExtension(file.name);
-  const allowed = rules.extensions.map((e) => e.toUpperCase()).join(", ");
+  const formats = rules.extensions.map((e) => e.toUpperCase());
+  const allowed = formats.join(", ");
 
   if (!rules.extensions.includes(ext)) {
-    return fail("unsupported-type", `Unsupported file type. Use ${allowed}.`);
+    return fail("unsupported-type", `Unsupported file type. Use ${allowed}.`, { formats });
   }
 
   // Some systems report an empty type, so only reject when a type is present.
   if (file.type && !rules.mimeTypes.includes(file.type.toLowerCase())) {
-    return fail("unsupported-type", `Unsupported file type. Use ${allowed}.`);
+    return fail("unsupported-type", `Unsupported file type. Use ${allowed}.`, { formats });
   }
 
   if (file.size === 0) {
@@ -72,6 +77,7 @@ export async function validateFile(
     return fail(
       "too-large",
       `This file is larger than the ${formatBytes(rules.maxBytes)} limit.`,
+      { limit: formatBytes(rules.maxBytes) },
     );
   }
 
@@ -81,6 +87,7 @@ export async function validateFile(
       return fail(
         "invalid-content",
         `The content does not look like a real ${ext.toUpperCase()} file.`,
+        { ext: ext.toUpperCase() },
       );
     }
   } catch {

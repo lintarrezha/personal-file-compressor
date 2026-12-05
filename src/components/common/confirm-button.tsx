@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { useLanguage } from "@/hooks/use-language";
 
 interface ConfirmButtonProps {
   label: string;
@@ -18,6 +19,7 @@ export function ConfirmButton({
   disabled,
 }: ConfirmButtonProps) {
   const [confirming, setConfirming] = useState(false);
+  const { t } = useLanguage();
 
   if (!confirming) {
     return (
@@ -43,7 +45,7 @@ export function ConfirmButton({
         {confirmLabel}
       </Button>
       <Button variant="ghost" onClick={() => setConfirming(false)}>
-        Cancel
+        {t.common.cancel}
       </Button>
     </div>
   );

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { useLanguage } from "@/hooks/use-language";
 import { formatBytes } from "@/lib/file/formatter";
 import type { FileItem } from "@/types/file";
 
@@ -16,6 +17,8 @@ export function BeforeAfter({
   item: FileItem;
   onClose: () => void;
 }) {
+  const { t } = useLanguage();
+  const tool = t.imageTool;
   const [position, setPosition] = useState(50);
   const output = item.output;
   if (!output || !item.originalPreview || !item.outputPreview) return null;
@@ -25,8 +28,8 @@ export function BeforeAfter({
   return (
     <Card className="p-4">
       <div className="mb-3 flex items-center justify-between gap-3">
-        <h2 className="truncate text-sm font-semibold">Compare: {item.name}</h2>
-        <Button variant="ghost" size="icon" aria-label="Close comparison" onClick={onClose}>
+        <h2 className="truncate text-sm font-semibold">{tool.compareTitle(item.name)}</h2>
+        <Button variant="ghost" size="icon" aria-label={tool.closeComparison} onClick={onClose}>
           <X className="size-4" aria-hidden="true" />
         </Button>
       </div>
@@ -39,13 +42,13 @@ export function BeforeAfter({
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={item.outputPreview}
-          alt="Compressed version"
+          alt={tool.compressedAlt}
           className="absolute inset-0 size-full object-contain"
         />
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={item.originalPreview}
-          alt="Original version"
+          alt={tool.originalAlt}
           className="absolute inset-0 size-full object-contain"
           style={{ clipPath: `inset(0 ${100 - position}% 0 0)` }}
         />
@@ -63,12 +66,12 @@ export function BeforeAfter({
           max={100}
           value={position}
           onChange={(event) => setPosition(Number(event.target.value))}
-          aria-label="Comparison position"
+          aria-label={tool.comparisonPosition}
           className="w-full cursor-pointer accent-primary"
         />
         <div className="flex justify-between text-xs text-muted-foreground">
-          <span>Original, {formatBytes(item.originalSize)}</span>
-          <span>Compressed, {formatBytes(output.blob.size)}</span>
+          <span>{tool.originalSize(formatBytes(item.originalSize))}</span>
+          <span>{tool.compressedSize(formatBytes(output.blob.size))}</span>
         </div>
       </div>
     </Card>

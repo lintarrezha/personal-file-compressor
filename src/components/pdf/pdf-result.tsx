@@ -4,12 +4,16 @@ import { Download, Eye } from "lucide-react";
 import { isNotSmaller } from "@/components/image/image-result";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { useLanguage } from "@/hooks/use-language";
+import { translateMessage } from "@/i18n/message";
 import { downloadBlob } from "@/lib/file/download";
 import { formatBytes, reductionPercent } from "@/lib/file/formatter";
 import type { FileItem } from "@/types/file";
 
 // Extra information shown under a PDF after it has been compressed.
 export function PdfResultDetails({ item }: { item: FileItem }) {
+  const { t } = useLanguage();
+  const tool = t.pdfTool;
   const output = item.output;
   if (!output) return null;
 
@@ -22,16 +26,16 @@ export function PdfResultDetails({ item }: { item: FileItem }) {
     <div className="mt-2 space-y-1.5 text-xs">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <span className="font-medium text-foreground">
-          {formatBytes(item.originalSize)} to {formatBytes(output.blob.size)}
+          {t.results.sizeChange(formatBytes(item.originalSize), formatBytes(output.blob.size))}
         </span>
         {percent !== null ? (
           <Badge tone={notSmaller ? "error" : "success"}>
-            {notSmaller ? `${Math.abs(percent)}% larger` : `${percent}% smaller`}
+            {notSmaller ? t.results.larger(Math.abs(percent)) : t.results.smaller(percent)}
           </Badge>
         ) : null}
         {output.pageCount ? (
           <span className="text-muted-foreground">
-            {output.pageCount} page{output.pageCount === 1 ? "" : "s"}
+            {t.upload.pagesCount(output.pageCount)}
           </span>
         ) : null}
       </div>
@@ -39,30 +43,30 @@ export function PdfResultDetails({ item }: { item: FileItem }) {
       {notSmaller ? (
         <div className="space-y-1.5">
           <p className="flex flex-wrap items-center gap-2 text-error">
-            The result is not smaller than the original.
+            {tool.notSmaller}
             <Button
               variant="secondary"
               size="sm"
               onClick={() => downloadBlob(item.file, item.name)}
             >
-              Keep original
+              {t.results.keepOriginal}
             </Button>
           </p>
           <p className="text-muted-foreground">
-            This PDF is already well optimized. Visual compression can make it
-            smaller, but it turns pages into pictures.
+            {tool.alreadyOptimized}
           </p>
         </div>
       ) : null}
 
       {negligible ? (
         <p className="text-muted-foreground">
-          Almost nothing was saved. Visual compression can make it smaller, but
-          it turns pages into pictures.
+          {tool.negligible}
         </p>
       ) : null}
 
-      {output.note ? <p className="text-muted-foreground">{output.note}</p> : null}
+      {output.note ? (
+        <p className="text-muted-foreground">{translateMessage(output.note, t)}</p>
+      ) : null}
     </div>
   );
 }
@@ -75,6 +79,7 @@ export function PdfResultActions({
   item: FileItem;
   onPreview: (id: string) => void;
 }) {
+  const { t } = useLanguage();
   const output = item.output;
   if (!output) return null;
   return (
@@ -82,7 +87,7 @@ export function PdfResultActions({
       <Button
         variant="ghost"
         size="icon"
-        aria-label={`Preview ${item.name}`}
+        aria-label={t.pdfTool.previewAria(item.name)}
         onClick={() => onPreview(item.id)}
       >
         <Eye className="size-4" aria-hidden="true" />
@@ -90,7 +95,7 @@ export function PdfResultActions({
       <Button
         variant="ghost"
         size="icon"
-        aria-label={`Download compressed ${item.name}`}
+        aria-label={t.results.downloadCompressed(item.name)}
         onClick={() => downloadBlob(output.blob, output.fileName)}
       >
         <Download className="size-4" aria-hidden="true" />
