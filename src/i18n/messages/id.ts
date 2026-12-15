@@ -77,6 +77,8 @@ export const id = {
     pdfCompressFormats: "Optimasi dan pratinjau PDF",
     pdfMergeDescription: "Gabungkan beberapa PDF menjadi satu.",
     pdfMergeFormats: "Atur urutan, beri nama, lalu unduh",
+    idPhotoDescription: "Potong dan siapkan pas foto 3x4 atau 4x6.",
+    idPhotoFormats: "Potong, lalu simpan sebagai PNG atau JPG",
     quickDrop: {
       label: "Tambah file",
       title: "Letakkan file Anda di sini",
@@ -325,6 +327,54 @@ export const id = {
     previewAria: "Pratinjau PDF gabungan",
     preview: "Pratinjau",
     note: "Halaman disalin apa adanya: teks tetap bisa dipilih dan ukuran halaman tidak berubah. Bookmark, kolom formulir, dan tautan ke halaman lain dalam file yang sama tidak ikut terbawa.",
+  },
+
+  idPhotoTool: {
+    dropTitle: "Letakkan foto Anda di sini",
+    dropFormats: (limit: string) =>
+      `JPG, JPEG, PNG, WEBP, dan AVIF, hingga ${limit}`,
+    previewAria:
+      "Pratinjau pas foto. Seret untuk menggeser foto, atau pakai tombol panah. Tombol plus dan minus mengatur zoom.",
+    dragHint: "Seret foto untuk mengatur posisi, lalu atur zoom dengan slider.",
+    photoInfo: (name: string, width: number, height: number) =>
+      `${name} · ${width} × ${height} px`,
+    settingsTitle: "Pengaturan pas foto",
+    size: "Ukuran potongan",
+    zoom: "Zoom",
+    resetPosition: "Atur ulang posisi",
+    background: "Latar belakang",
+    backgroundSoon: "Segera hadir",
+    backgroundNote:
+      "Mengganti warna latar belum tersedia. Untuk saat ini latar foto Anda tidak diubah.",
+    backgroundOptions: {
+      default: "Asli",
+      red: "Merah",
+      blue: "Biru",
+      white: "Putih",
+    },
+    format: "Simpan sebagai",
+    formatDefault: "Default",
+    formatDefaultNote: (format: string) =>
+      `Disimpan dalam format yang sama dengan foto Anda (${format}).`,
+    formatDefaultFallback: (original: string) =>
+      `Format ${original} tidak bisa disimpan ulang di sini, jadi hasilnya PNG tanpa kehilangan kualitas.`,
+    jpgTransparency:
+      "JPG tidak mendukung transparansi. Area transparan akan diisi putih.",
+    outputInfo: (
+      width: number,
+      height: number,
+      widthCm: number,
+      heightCm: number,
+      dpi: number,
+    ) => `${width} × ${height} px (${widthCm} × ${heightCm} cm, ${dpi} DPI)`,
+    printNote: (widthCm: number, heightCm: number) =>
+      `PNG dan JPG disimpan dalam piksel tanpa info DPI di dalam file. Saat mencetak, atur ukuran cetak ${widthCm} × ${heightCm} cm di aplikasi cetak Anda.`,
+    download: "Unduh pas foto",
+    exporting: "Menyiapkan…",
+    removePhoto: "Hapus foto",
+    loadFailed:
+      "Foto ini tidak dapat dibuka. File mungkin rusak, atau browser ini tidak mendukung formatnya.",
+    exportFailed: "Pas foto tidak dapat dibuat. Coba lagi, atau pakai foto lain.",
   },
 
   history: {
@@ -604,6 +654,7 @@ export const id = {
     pdfTools: "Alat PDF",
     pdfCompressor: "Kompresor PDF",
     pdfMerger: "Penggabung PDF",
+    idPhoto: "Pas Foto",
     guide: "Panduan",
     history: "Riwayat",
     settings: "Pengaturan",
@@ -621,6 +672,10 @@ export const id = {
     pdfMerge: {
       title: "Penggabung PDF",
       description: "Gabungkan beberapa file PDF menjadi satu dokumen.",
+    },
+    idPhoto: {
+      title: "Pas Foto",
+      description: "Potong foto menjadi pas foto 3x4 atau 4x6 langsung di browser Anda.",
     },
     history: {
       title: "Riwayat",

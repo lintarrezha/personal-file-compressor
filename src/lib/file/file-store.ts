@@ -32,6 +32,7 @@ let state: Record<Workspace, readonly FileItem[]> = {
   image: EMPTY_ITEMS,
   "pdf-compress": EMPTY_ITEMS,
   "pdf-merge": EMPTY_ITEMS,
+  "id-photo": EMPTY_ITEMS,
 };
 
 const listeners = new Set<() => void>();

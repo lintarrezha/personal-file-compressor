@@ -4,6 +4,7 @@ import {
   Combine,
   FileDown,
   FileText,
+  IdCard,
   ImageDown,
   LayoutDashboard,
   Settings,
@@ -19,6 +20,7 @@ export type NavLabelKey =
   | "pdfTools"
   | "pdfCompressor"
   | "pdfMerger"
+  | "idPhoto"
   | "guide"
   | "history"
   | "settings";
@@ -58,6 +60,7 @@ export const NAV_SECTIONS: NavSection[] = [
           { type: "link", labelKey: "pdfMerger", href: "/pdf/merge", icon: Combine },
         ],
       },
+      { type: "link", labelKey: "idPhoto", href: "/id-photo", icon: IdCard },
     ],
   },
   {

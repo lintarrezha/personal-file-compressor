@@ -9,6 +9,7 @@ export type PageKey =
   | "image"
   | "pdfCompress"
   | "pdfMerge"
+  | "idPhoto"
   | "guide"
   | "history"
   | "settings";

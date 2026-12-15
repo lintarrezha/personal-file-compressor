@@ -74,6 +74,8 @@ export const en: Messages = {
     pdfCompressFormats: "PDF optimization and preview",
     pdfMergeDescription: "Combine several PDFs into one.",
     pdfMergeFormats: "Reorder, name and download",
+    idPhotoDescription: "Crop and prepare 3x4 or 4x6 ID photos.",
+    idPhotoFormats: "Crop, then save as PNG or JPG",
     quickDrop: {
       label: "Add files",
       title: "Drop your files here",
@@ -321,6 +323,54 @@ export const en: Messages = {
     previewAria: "Preview the merged PDF",
     preview: "Preview",
     note: "Pages are copied as they are: text stays selectable and page sizes do not change. Bookmarks, form fields and links to other pages of the same file are not carried over.",
+  },
+
+  idPhotoTool: {
+    dropTitle: "Drop your photo here",
+    dropFormats: (limit: string) =>
+      `JPG, JPEG, PNG, WEBP and AVIF, up to ${limit}`,
+    previewAria:
+      "ID photo preview. Drag to move the photo, or use the arrow keys. The plus and minus keys change the zoom.",
+    dragHint: "Drag the photo to set its position, then adjust the zoom with the slider.",
+    photoInfo: (name: string, width: number, height: number) =>
+      `${name} · ${width} × ${height} px`,
+    settingsTitle: "ID photo settings",
+    size: "Crop size",
+    zoom: "Zoom",
+    resetPosition: "Reset position",
+    background: "Background",
+    backgroundSoon: "Coming soon",
+    backgroundNote:
+      "Changing the background color is not available yet. For now your photo's background is left as it is.",
+    backgroundOptions: {
+      default: "Original",
+      red: "Red",
+      blue: "Blue",
+      white: "White",
+    },
+    format: "Save as",
+    formatDefault: "Default",
+    formatDefaultNote: (format: string) =>
+      `Saved in the same format as your photo (${format}).`,
+    formatDefaultFallback: (original: string) =>
+      `The ${original} format cannot be saved again here, so the result is a lossless PNG.`,
+    jpgTransparency:
+      "JPG does not support transparency. Transparent areas are filled with white.",
+    outputInfo: (
+      width: number,
+      height: number,
+      widthCm: number,
+      heightCm: number,
+      dpi: number,
+    ) => `${width} × ${height} px (${widthCm} × ${heightCm} cm, ${dpi} DPI)`,
+    printNote: (widthCm: number, heightCm: number) =>
+      `PNG and JPG are saved in pixels, without DPI information inside the file. When printing, set the print size to ${widthCm} × ${heightCm} cm in your print app.`,
+    download: "Download ID photo",
+    exporting: "Preparing…",
+    removePhoto: "Remove photo",
+    loadFailed:
+      "This photo could not be opened. The file may be damaged, or this browser may not support its format.",
+    exportFailed: "The ID photo could not be created. Try again, or use another photo.",
   },
 
   history: {
@@ -600,6 +650,7 @@ export const en: Messages = {
     pdfTools: "PDF Tools",
     pdfCompressor: "PDF Compressor",
     pdfMerger: "PDF Merger",
+    idPhoto: "ID Photo",
     guide: "Guide",
     history: "History",
     settings: "Settings",
@@ -617,6 +668,10 @@ export const en: Messages = {
     pdfMerge: {
       title: "PDF Merger",
       description: "Combine several PDF files into one document.",
+    },
+    idPhoto: {
+      title: "ID Photo",
+      description: "Crop a photo into a 3x4 or 4x6 ID photo right in your browser.",
     },
     history: {
       title: "History",

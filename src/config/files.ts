@@ -31,6 +31,7 @@ export const WORKSPACE_KIND: Record<Workspace, FileKind> = {
   image: "image",
   "pdf-compress": "pdf",
   "pdf-merge": "pdf",
+  "id-photo": "image",
 };
 
 // Safety limit so one page cannot hold an unlimited number of files in memory.

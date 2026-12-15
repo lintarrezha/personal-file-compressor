@@ -1,6 +1,6 @@
 "use client";
 
-import { Combine, FileDown, ImageDown } from "lucide-react";
+import { Combine, FileDown, IdCard, ImageDown } from "lucide-react";
 import { ToolCard } from "@/components/overview/tool-card";
 import { useLanguage } from "@/hooks/use-language";
 
@@ -11,7 +11,7 @@ export function ToolGrid() {
   const o = t.overview;
 
   return (
-    <section aria-label={o.toolsLabel} className="grid gap-4 md:grid-cols-3">
+    <section aria-label={o.toolsLabel} className="grid gap-4 md:grid-cols-2">
       <ToolCard
         href="/image"
         icon={ImageDown}
@@ -34,6 +34,14 @@ export function ToolGrid() {
         title={t.pages.pdfMerge.title}
         description={o.pdfMergeDescription}
         formats={o.pdfMergeFormats}
+        status={o.ready}
+      />
+      <ToolCard
+        href="/id-photo"
+        icon={IdCard}
+        title={t.pages.idPhoto.title}
+        description={o.idPhotoDescription}
+        formats={o.idPhotoFormats}
         status={o.ready}
       />
     </section>

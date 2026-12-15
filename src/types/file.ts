@@ -1,7 +1,7 @@
 export type FileKind = "image" | "pdf";
 
 // A "workspace" is one page that owns a list of files.
-export type Workspace = "image" | "pdf-compress" | "pdf-merge";
+export type Workspace = "image" | "pdf-compress" | "pdf-merge" | "id-photo";
 
 export type ProcessingStatus =
   | "idle"
